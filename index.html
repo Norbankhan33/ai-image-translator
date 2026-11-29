@@ -1,0 +1,203 @@
+<!DOCTYPE html>  <html lang="ur" dir="rtl">  
+<head>  
+<meta charset="UTF-8">  
+<meta name="viewport" content="width=device-width, initial-scale=1.0">  <title>AI Image Info & Voice Translator</title>  <style>  
+body {  
+    font-family: Arial, sans-serif;  
+    background: #eef2f7;  
+    text-align: center;  
+    padding: 25px;  
+}  
+  
+.container {  
+    background: white;  
+    max-width: 600px;  
+    margin: auto;  
+    padding: 25px;  
+    border-radius: 15px;  
+    box-shadow: 0 4px 15px #ccc;  
+}  
+  
+h1 {  
+    color: #174ea6;  
+}  
+  
+button {  
+    background: #174ea6;  
+    color: white;  
+    border: none;  
+    padding: 12px 22px;  
+    margin: 10px;  
+    border-radius: 8px;  
+    cursor: pointer;  
+}  
+  
+button:disabled {  
+    background: #999;  
+    cursor: not-allowed;  
+}  
+  
+img {  
+    max-width: 100%;  
+    margin-top: 15px;  
+    border-radius: 10px;  
+}  
+  
+#result {  
+    margin-top: 20px;  
+    padding: 15px;  
+    background: #f1f5f9;  
+    border-radius: 8px;  
+    min-height: 40px;  
+    white-space: pre-wrap;  
+}  
+</style>  </head>  <body>  <div class="container">  <h1>AI Image Info & Voice Translator</h1>  <h3>تصویر منتخب کریں</h3>  <input type="file" id="imageInput" accept="image/*">  <div>  
+    <img id="preview" style="display:none;">  
+</div>  <br>  <button id="analyzeButton" onclick="analyzeImage()">  
+معلومات حاصل کریں  
+</button>  <div id="result">  
+تصویر منتخب کرنے کے بعد معلومات یہاں ظاہر ہوں گی۔  
+</div>  <button onclick="speakText()">  
+تفصیلات آواز میں سنیں  
+</button>  </div>  <script>  
+  
+async function analyzeImage() {  
+  
+    const imageInput = document.getElementById("imageInput");  
+    const result = document.getElementById("result");  
+    const button = document.getElementById("analyzeButton");  
+  
+    if (!imageInput.files || imageInput.files.length === 0) {  
+        result.innerText = "براہ کرم پہلے تصویر منتخب کریں۔";  
+        return;  
+    }  
+  
+    const file = imageInput.files[0];  
+  
+    result.innerText = "AI تصویر کا تجزیہ کر رہا ہے، براہ کرم انتظار کریں...";  
+    button.disabled = true;  
+  
+    try {  
+  
+        // Convert image to Base64  
+        const imageBase64 = await fileToBase64(file);  
+  
+        // Send image to Node.js backend  
+        const response = await fetch("/api/analyze", {  
+            method: "POST",  
+            headers: {  
+                "Content-Type": "application/json"  
+            },  
+            body: JSON.stringify({  
+                imageBase64: imageBase64,  
+                mimeType: file.type,  
+                language: "Urdu"  
+            })  
+        });  
+  
+        const data = await response.json();  
+  
+        if (!response.ok) {  
+            throw new Error(data.error || "AI سے جواب حاصل نہیں ہو سکا۔");  
+        }  
+  
+        result.innerText = data.description || "AI نے کوئی جواب نہیں دیا۔";  
+  
+    } catch (error) {  
+  
+        console.error("Error:", error);  
+  
+        result.innerText =  
+            "AI سے جواب حاصل نہیں ہو سکا۔\n\n" +  
+            "Error: " + error.message;  
+  
+    } finally {  
+  
+        button.disabled = false;  
+  
+    }  
+}  
+  
+  
+// Convert image to Base64  
+function fileToBase64(file) {  
+  
+    return new Promise((resolve, reject) => {  
+  
+        const reader = new FileReader();  
+  
+        reader.onload = () => {  
+  
+            // Remove "data:image/...;base64," from the beginning  
+            const base64 = reader.result.split(",")[1];  
+  
+            resolve(base64);  
+        };  
+  
+        reader.onerror = error => {  
+            reject(error);  
+        };  
+  
+        reader.readAsDataURL(file);  
+    });  
+}  
+  
+  
+// Speak result  
+function speakText() {  
+  
+    const text = document.getElementById("result").innerText.trim();  
+  
+    if (!text) {  
+        return;  
+    }  
+  
+    window.speechSynthesis.cancel();  
+  
+    const speech = new SpeechSynthesisUtterance(text);  
+  
+    speech.lang = "ur-PK";  
+    speech.rate = 0.8;  
+    speech.pitch = 1;  
+    speech.volume = 1;  
+  
+    const voices = window.speechSynthesis.getVoices();  
+  
+    // Urdu voice تلاش کریں  
+    const urduVoice = voices.find(voice =>  
+        voice.lang.toLowerCase().startsWith("ur")  
+    );  
+  
+    if (urduVoice) {  
+        speech.voice = urduVoice;  
+    }  
+  
+    window.speechSynthesis.speak(speech);  
+}  
+  
+  
+// Show image preview  
+document.getElementById("imageInput").addEventListener("change", function(event) {  
+  
+    const file = event.target.files[0];  
+  
+    if (!file) {  
+        return;  
+    }  
+  
+    const preview = document.getElementById("preview");  
+  
+    const reader = new FileReader();  
+  
+    reader.onload = function(e) {  
+  
+        preview.src = e.target.result;  
+  
+        preview.style.display = "block";  
+    };  
+  
+    reader.readAsDataURL(file);  
+});  
+  
+</script>  </body>  
+</html>
