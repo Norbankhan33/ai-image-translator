@@ -7,7 +7,6 @@ dotenv.config();
 
 const app = express();
 const PORT = process.env.PORT || 3000;
-
 if (!process.env.GEMINI_API_KEY) {
   console.error("API KEY missing in .env");
   process.exit(1);
