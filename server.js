@@ -7,9 +7,9 @@ dotenv.config();
 
 const app = express();
 const PORT = process.env.PORT || 3000;
+
 if (!process.env.GEMINI_API_KEY) {
-  console.error("API KEY missing in .env");
-  process.exit(1);
+  console.error("GEMINI_API_KEY missing");
 }
 
 const ai = new GoogleGenAI({
@@ -25,11 +25,7 @@ app.get("/", (req, res) => {
 
 app.post("/api/analyze", async (req, res) => {
   try {
-    const {
-      imageBase64,
-      mimeType,
-      language = "Urdu"
-    } = req.body || {};
+    const { imageBase64, mimeType, language = "Urdu" } = req.body || {};
 
     if (!imageBase64 || !mimeType) {
       return res.status(400).json({
@@ -39,19 +35,15 @@ app.post("/api/analyze", async (req, res) => {
 
     const prompt = `Describe this image clearly in ${language}. Identify objects, visible text, and context.`;
 
-    let response;
-
-for (let attempt = 1; attempt <= 3; attempt++) {
-  try {
-    response = await ai.models.generateContent({
-      model: "gemini-3.8-flash",
+    const response = await ai.models.generateContent({
+      model: "gemini-2.5-flash",
       contents: [
         {
           parts: [
             { text: prompt },
             {
               inlineData: {
-                mimeType: mimeType,
+                mimeType,
                 data: imageBase64
               }
             }
@@ -60,23 +52,12 @@ for (let attempt = 1; attempt <= 3; attempt++) {
       ]
     });
 
-    break;
-
-  } catch (error) {
-    if (attempt === 3) {
-      throw error;
-    }
-
-    await new Promise(resolve => setTimeout(resolve, 3000));
-  }
-}
     res.json({
       description: response.text || "کوئی جواب حاصل نہیں ہوا۔"
     });
 
   } catch (error) {
     console.error("GEMINI ERROR:", error);
-
     res.status(500).json({
       error: error.message || "تصویر کا تجزیہ کرتے وقت مسئلہ پیش آیا۔"
     });
@@ -84,5 +65,5 @@ for (let attempt = 1; attempt <= 3; attempt++) {
 });
 
 app.listen(PORT, () => {
-  console.log("Server running at http://localhost:" + PORT);
+  console.log("Server running on port " + PORT);
 });
