@@ -9,7 +9,16 @@ dotenv.config();
 const app = express();
 const PORT = process.env.PORT || 3000;
 
-const MODEL = "gemini-3.8-flash";
+// =====================================================
+// GEMINI MODELS WITH AUTOMATIC FALLBACK
+// =====================================================
+
+const MODELS = [
+  "gemini-3.8-flash",
+  "gemini-3.7-flash",
+  "gemini-3.6-flash",
+  "gemini-3.5-flash-lite"
+];
 
 // =====================================================
 // CHECK API KEY
@@ -20,7 +29,6 @@ if (!process.env.GEMINI_API_KEY) {
   process.exit(1);
 }
 
-
 // =====================================================
 // GEMINI AI
 // =====================================================
@@ -29,30 +37,20 @@ const ai = new GoogleGenAI({
   apiKey: process.env.GEMINI_API_KEY
 });
 
-
 // =====================================================
 // MIDDLEWARE
 // =====================================================
 
-app.use(
-  express.json({
-    limit: "50mb"
-  })
-);
-
+app.use(express.json({ limit: "50mb" }));
 app.use(express.static(__dirname));
-
 
 // =====================================================
 // HOME PAGE
 // =====================================================
 
 app.get("/", (req, res) => {
-  res.sendFile(
-    path.join(__dirname, "index.html")
-  );
+  res.sendFile(path.join(__dirname, "index.html"));
 });
-
 
 // =====================================================
 // HEALTH CHECK
@@ -61,28 +59,24 @@ app.get("/", (req, res) => {
 app.get("/api/health", (req, res) => {
   res.json({
     success: true,
-    message:
-      "AI Image Info & Voice Translator is running",
+    message: "AI Image Info & Voice Translator is running",
     status: "online"
   });
 });
 
-
 // =====================================================
-// CONVERT BASE64 SAFELY
+// BASE64 VALIDATION
 // =====================================================
 
 function getBase64Data(value) {
-
   if (typeof value !== "string") {
     throw new Error("Invalid file data.");
   }
 
-  const cleaned =
-    value.replace(
-      /^data:[^;]+;base64,/i,
-      ""
-    );
+  const cleaned = value.replace(
+    /^data:[^;]+;base64,/i,
+    ""
+  );
 
   if (
     !cleaned ||
@@ -94,158 +88,182 @@ function getBase64Data(value) {
   return cleaned;
 }
 
+// =====================================================
+// ERROR CHECKING
+// =====================================================
+
+function getErrorStatus(error) {
+  return Number(
+    error.status ||
+    error.code ||
+    error.error?.code ||
+    0
+  );
+}
+
+function isQuotaError(error) {
+  const message = String(error.message || "").toLowerCase();
+
+  return (
+    getErrorStatus(error) === 429 ||
+    message.includes("resource_exhausted") ||
+    message.includes("quota") ||
+    message.includes("rate limit")
+  );
+}
+
+function isTemporaryError(error) {
+  const status = getErrorStatus(error);
+  const message = String(error.message || "").toLowerCase();
+
+  return (
+    [500, 502, 503, 504].includes(status) ||
+    message.includes("unavailable") ||
+    message.includes("high demand") ||
+    message.includes("overloaded") ||
+    message.includes("temporarily")
+  );
+}
 
 // =====================================================
-// GEMINI REQUEST WITH RETRY
+// GEMINI REQUEST WITH AUTOMATIC FALLBACK
 // =====================================================
 
 async function generateAI(contents) {
-
   let lastError;
 
-  for (
-    let attempt = 1;
-    attempt <= 3;
-    attempt++
-  ) {
+  for (const model of MODELS) {
+    console.log(`Trying Gemini model: ${model}`);
 
-    try {
+    // Try each model up to 2 times for temporary errors
+    for (let attempt = 1; attempt <= 2; attempt++) {
+      try {
+        const response = await ai.models.generateContent({
+          model,
+          contents
+        });
 
-      return await ai.models.generateContent({
-        model: MODEL,
-        contents
-      });
+        console.log(`Gemini success: ${model}`);
 
-    } catch (error) {
+        return response;
 
-      lastError = error;
+      } catch (error) {
+        lastError = error;
 
-      console.error(
-        `Gemini attempt ${attempt} failed:`,
-        error.message
-      );
-
-      /*
-       * اگر quota ختم ہو چکا ہے تو
-       * دوبارہ request بھیجنے کی ضرورت نہیں۔
-       */
-      const message =
-        error.message || "";
-
-      if (
-        message.includes("429") ||
-        message.includes("quota") ||
-        message.includes("RESOURCE_EXHAUSTED")
-      ) {
-        throw error;
-      }
-
-      if (attempt < 3) {
-
-        await new Promise(
-          resolve =>
-            setTimeout(
-              resolve,
-              2000 * attempt
-            )
+        console.error(
+          `Model ${model}, attempt ${attempt} failed:`,
+          error.message
         );
 
+        // Do not retry quota or authentication errors
+        if (isQuotaError(error)) {
+          throw error;
+        }
+
+        // Only switch models for temporary server errors
+        if (!isTemporaryError(error)) {
+          throw error;
+        }
+
+        // Retry same model once
+        if (attempt < 2) {
+          await new Promise(resolve =>
+            setTimeout(resolve, 1500)
+          );
+        }
       }
     }
+
+    console.log(`Switching from ${model} to next model...`);
   }
 
   throw lastError;
 }
 
+// =====================================================
+// SEND ERROR RESPONSE
+// =====================================================
+
+function sendAIError(res, error, fallbackMessage) {
+  console.error("AI REQUEST ERROR:", error.message);
+
+  if (isQuotaError(error)) {
+    return res.status(429).json({
+      success: false,
+      error: "AI کی درخواست کی حد مکمل ہو گئی ہے۔ براہ کرم کچھ دیر بعد دوبارہ کوشش کریں۔"
+    });
+  }
+
+  if (isTemporaryError(error)) {
+    return res.status(503).json({
+      success: false,
+      error: "اس وقت تمام دستیاب AI ماڈلز مصروف ہیں۔ براہ کرم کچھ دیر بعد دوبارہ کوشش کریں۔"
+    });
+  }
+
+  return res.status(500).json({
+    success: false,
+    error: fallbackMessage
+  });
+}
 
 // =====================================================
 // IMAGE ANALYSIS
 // =====================================================
 
-app.post(
-  "/api/analyze",
-  async (req, res) => {
+app.post("/api/analyze", async (req, res) => {
+  try {
+    const {
+      imageBase64,
+      mimeType,
+      language = "Urdu"
+    } = req.body || {};
 
-    try {
+    if (!imageBase64 || !mimeType) {
+      return res.status(400).json({
+        error: "تصویر اور اس کی قسم درکار ہے۔"
+      });
+    }
 
-      const {
-        imageBase64,
-        mimeType,
-        language = "Urdu"
-      } = req.body || {};
+    if (
+      !["image/jpeg", "image/png", "image/webp"].includes(mimeType)
+    ) {
+      return res.status(400).json({
+        error: "صرف JPEG، PNG اور WEBP تصاویر قابل قبول ہیں۔"
+      });
+    }
 
+    const inputBuffer = Buffer.from(
+      getBase64Data(imageBase64),
+      "base64"
+    );
 
-      if (
-        !imageBase64 ||
-        !mimeType
-      ) {
+    if (
+      !inputBuffer.length ||
+      inputBuffer.length > 20 * 1024 * 1024
+    ) {
+      return res.status(400).json({
+        error: "تصویر خالی ہے یا اس کا سائز بہت زیادہ ہے۔"
+      });
+    }
 
-        return res.status(400).json({
-          error:
-            "تصویر اور اس کی قسم درکار ہے۔"
-        });
+    const processedBuffer = await sharp(inputBuffer)
+      .rotate()
+      .resize({
+        width: 2048,
+        height: 2048,
+        fit: "inside",
+        withoutEnlargement: true
+      })
+      .jpeg({
+        quality: 85,
+        mozjpeg: true
+      })
+      .toBuffer();
 
-      }
+    const processedBase64 = processedBuffer.toString("base64");
 
-
-      if (
-        ![
-          "image/jpeg",
-          "image/png",
-          "image/webp"
-        ].includes(mimeType)
-      ) {
-
-        return res.status(400).json({
-          error:
-            "صرف JPEG، PNG اور WEBP تصاویر قابل قبول ہیں۔"
-        });
-
-      }
-
-
-      const inputBuffer =
-        Buffer.from(
-          getBase64Data(imageBase64),
-          "base64"
-        );
-
-
-      if (
-        !inputBuffer.length ||
-        inputBuffer.length >
-          20 * 1024 * 1024
-      ) {
-
-        return res.status(400).json({
-          error:
-            "تصویر خالی ہے یا اس کا سائز بہت زیادہ ہے۔"
-        });
-
-      }
-
-
-      const processedBuffer =
-        await sharp(inputBuffer)
-          .rotate()
-          .resize({
-            width: 2048,
-            height: 2048,
-            fit: "inside",
-            withoutEnlargement: true
-          })
-          .jpeg({
-            quality: 85,
-            mozjpeg: true
-          })
-          .toBuffer();
-
-
-      const processedBase64 =
-        processedBuffer.toString("base64");
-
-
-      const prompt = `
+    const prompt = `
 Analyze this image carefully.
 
 Respond in ${language}.
@@ -262,177 +280,95 @@ Do not invent details that cannot be seen.
 Use clear and understandable language.
 `;
 
-
-      const response =
-        await generateAI([
-          {
-            inlineData: {
-              mimeType: "image/jpeg",
-              data: processedBase64
-            }
-          },
-          {
-            text: prompt
-          }
-        ]);
-
-
-      const description =
-        response.text;
-
-
-      if (!description) {
-        throw new Error(
-          "AI did not return an image description."
-        );
+    const response = await generateAI([
+      {
+        inlineData: {
+          mimeType: "image/jpeg",
+          data: processedBase64
+        }
+      },
+      {
+        text: prompt
       }
+    ]);
 
+    const description = response.text;
 
-      res.json({
-        success: true,
-        description,
-        result: description
-      });
-
-
-    } catch (error) {
-
-      console.error(
-        "IMAGE ANALYSIS ERROR:",
-        error
-      );
-
-
-      const message =
-        error.message || "";
-
-
-      // ---------------------------------------------
-      // GEMINI QUOTA ERROR
-      // ---------------------------------------------
-
-      if (
-        message.includes("429") ||
-        message.includes("quota") ||
-        message.includes("RESOURCE_EXHAUSTED") ||
-        message.includes("limit: 20")
-      ) {
-
-        return res.status(429).json({
-          success: false,
-          error:
-            "AI کی آج کی مفت حد مکمل ہو گئی ہے۔ براہ کرم کچھ دیر بعد دوبارہ کوشش کریں۔"
-        });
-
-      }
-
-
-      res.status(500).json({
-        success: false,
-        error:
-          message ||
-          "تصویر کا تجزیہ کرتے وقت مسئلہ پیش آیا۔"
-      });
-
+    if (!description) {
+      throw new Error("AI did not return an image description.");
     }
-  }
-);
 
+    res.json({
+      success: true,
+      description,
+      result: description
+    });
+
+  } catch (error) {
+    return sendAIError(
+      res,
+      error,
+      error.message || "تصویر کا تجزیہ کرتے وقت مسئلہ پیش آیا۔"
+    );
+  }
+});
 
 // =====================================================
 // VOICE AI CHAT
 // =====================================================
 
-app.post(
-  "/api/voice",
-  async (req, res) => {
+app.post("/api/voice", async (req, res) => {
+  try {
+    const {
+      audioBase64,
+      mimeType,
+      language = "Urdu"
+    } = req.body || {};
 
-    try {
+    if (!audioBase64 || !mimeType) {
+      return res.status(400).json({
+        error: "آواز اور اس کی قسم درکار ہے۔"
+      });
+    }
 
-      const {
-        audioBase64,
-        mimeType,
-        language = "Urdu"
-      } = req.body || {};
+    const allowedAudioTypes = [
+      "audio/webm",
+      "audio/wav",
+      "audio/mpeg",
+      "audio/mp3",
+      "audio/ogg",
+      "audio/mp4",
+      "audio/m4a",
+      "audio/aac",
+      "audio/flac",
+      "audio/3gpp"
+    ];
 
+    if (!allowedAudioTypes.includes(mimeType)) {
+      return res.status(400).json({
+        error: "یہ آڈیو فارمیٹ سپورٹ نہیں ہوتا۔"
+      });
+    }
 
-      if (
-        !audioBase64 ||
-        !mimeType
-      ) {
+    const audioData = getBase64Data(audioBase64);
 
-        return res.status(400).json({
-          error:
-            "آواز اور اس کی قسم درکار ہے۔"
-        });
+    const audioBuffer = Buffer.from(audioData, "base64");
 
-      }
+    if (
+      !audioBuffer.length ||
+      audioBuffer.length > 20 * 1024 * 1024
+    ) {
+      return res.status(400).json({
+        error: "آڈیو فائل خالی ہے یا بہت بڑی ہے۔"
+      });
+    }
 
-
-      const allowedAudioTypes = [
-        "audio/webm",
-        "audio/wav",
-        "audio/mpeg",
-        "audio/mp3",
-        "audio/ogg",
-        "audio/mp4",
-        "audio/m4a",
-        "audio/aac",
-        "audio/flac",
-        "audio/3gpp"
-      ];
-
-
-      if (
-        !allowedAudioTypes.includes(mimeType)
-      ) {
-
-        return res.status(400).json({
-          error:
-            "یہ آڈیو فارمیٹ سپورٹ نہیں ہوتا۔"
-        });
-
-      }
-
-
-      const audioData =
-        getBase64Data(
-          audioBase64
-        );
-
-
-      const audioBuffer =
-        Buffer.from(
-          audioData,
-          "base64"
-        );
-
-
-      if (
-        !audioBuffer.length ||
-        audioBuffer.length >
-          20 * 1024 * 1024
-      ) {
-
-        return res.status(400).json({
-          error:
-            "آڈیو فائل خالی ہے یا بہت بڑی ہے۔"
-        });
-
-      }
-
-
-      // =================================================
-      // AI VOICE INSTRUCTION
-      // =================================================
-
-      const prompt = `
+    const prompt = `
 Listen carefully to the user's voice.
 
 Understand exactly what the user is saying.
 
 The user may:
-
 - ask a question,
 - ask for information,
 - request help,
@@ -446,14 +382,9 @@ and give a useful answer.
 
 Do NOT simply translate the user's speech.
 
-If the user asks a question,
-answer the question.
-
-If the user asks for information,
-provide the information.
-
-If the user gives a request,
-respond appropriately.
+If the user asks a question, answer the question.
+If the user asks for information, provide the information.
+If the user gives a request, respond appropriately.
 
 Respond in ${language}.
 
@@ -467,148 +398,62 @@ Do not invent information.
 Return only the final helpful answer.
 `;
 
-
-      // =================================================
-      // SEND AUDIO TO GEMINI
-      // =================================================
-
-      const response =
-        await generateAI([
-          {
-            inlineData: {
-              mimeType,
-              data: audioData
-            }
-          },
-          {
-            text: prompt
-          }
-        ]);
-
-
-      const answer =
-        response.text;
-
-
-      if (!answer) {
-
-        throw new Error(
-          "AI did not return a voice answer."
-        );
-
+    const response = await generateAI([
+      {
+        inlineData: {
+          mimeType,
+          data: audioData
+        }
+      },
+      {
+        text: prompt
       }
+    ]);
 
+    const answer = response.text;
 
-      // =================================================
-      // SEND ANSWER TO WEBSITE
-      // =================================================
-
-      res.json({
-        success: true,
-        answer,
-        result: answer
-      });
-
-
-    } catch (error) {
-
-      console.error(
-        "VOICE AI ERROR:",
-        error
-      );
-
-
-      const message =
-        error.message || "";
-
-
-      // =================================================
-      // GEMINI QUOTA ERROR
-      // =================================================
-
-      if (
-        message.includes("429") ||
-        message.includes("quota") ||
-        message.includes("RESOURCE_EXHAUSTED") ||
-        message.includes("limit: 20")
-      ) {
-
-        return res.status(429).json({
-          success: false,
-          error:
-            "AI کی آج کی مفت حد مکمل ہو گئی ہے۔ براہ کرم کچھ دیر بعد دوبارہ کوشش کریں۔"
-        });
-
-      }
-
-
-      res.status(500).json({
-        success: false,
-        error:
-          "آواز سمجھنے اور جواب دینے میں مسئلہ پیش آیا۔"
-      });
-
+    if (!answer) {
+      throw new Error("AI did not return a voice answer.");
     }
-  }
-);
 
+    res.json({
+      success: true,
+      answer,
+      result: answer
+    });
+
+  } catch (error) {
+    return sendAIError(
+      res,
+      error,
+      "آواز سمجھنے اور جواب دینے میں مسئلہ پیش آیا۔"
+    );
+  }
+});
 
 // =====================================================
 // 404 HANDLER
 // =====================================================
 
-app.use(
-  (req, res) => {
-
-    res.status(404).json({
-      success: false,
-      error:
-        "Requested API endpoint not found."
-    });
-
-  }
-);
-
+app.use((req, res) => {
+  res.status(404).json({
+    success: false,
+    error: "Requested API endpoint not found."
+  });
+});
 
 // =====================================================
 // SERVER START
 // =====================================================
 
-app.listen(
-  PORT,
-  () => {
-
-    console.log(
-      "-----------------------------------"
-    );
-
-    console.log(
-      "AI Image Info & Voice Translator"
-    );
-
-    console.log(
-      "-----------------------------------"
-    );
-
-    console.log(
-      `Server running on port ${PORT}`
-    );
-
-    console.log(
-      "Image Analysis: Ready"
-    );
-
-    console.log(
-      "Voice AI Chat: Ready"
-    );
-
-    console.log(
-      "Status: Online"
-    );
-
-    console.log(
-      "-----------------------------------"
-    );
-
-  }
-);
+app.listen(PORT, () => {
+  console.log("-----------------------------------");
+  console.log("AI Image Info & Voice Translator");
+  console.log("-----------------------------------");
+  console.log(`Server running on port ${PORT}`);
+  console.log("Image Analysis: Ready");
+  console.log("Voice AI Chat: Ready");
+  console.log("Fallback Models: Enabled");
+  console.log("Status: Online");
+  console.log("-----------------------------------");
+});
