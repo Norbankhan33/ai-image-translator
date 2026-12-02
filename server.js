@@ -9,65 +9,49 @@ dotenv.config();
 const app = express();
 const PORT = process.env.PORT || 3000;
 
-// =====================================================
-// GEMINI MODELS WITH AUTOMATIC FALLBACK
-// =====================================================
+// Gemini model
+const MODEL = "gemini-3.5-flash-lite";
 
-const MODELS = [
-  "gemini-3.8-flash",
-  "gemini-3.7-flash",
-  "gemini-3.6-flash",
-  "gemini-3.5-flash-lite"
-];
+// Initialize Gemini
+const ai = process.env.GEMINI_API_KEY
+  ? new GoogleGenAI({
+      apiKey: process.env.GEMINI_API_KEY
+    })
+  : null;
 
-// =====================================================
-// CHECK API KEY
-// =====================================================
-
-if (!process.env.GEMINI_API_KEY) {
-  console.error("ERROR: GEMINI_API_KEY missing in .env");
-  process.exit(1);
-}
-
-// =====================================================
-// GEMINI AI
-// =====================================================
-
-const ai = new GoogleGenAI({
-  apiKey: process.env.GEMINI_API_KEY
-});
-
-// =====================================================
-// MIDDLEWARE
-// =====================================================
-
-app.use(express.json({ limit: "50mb" }));
+// Middleware
+app.use(express.json({ limit: "6mb" }));
 app.use(express.static(__dirname));
 
-// =====================================================
-// HOME PAGE
-// =====================================================
-
+// Home page
 app.get("/", (req, res) => {
   res.sendFile(path.join(__dirname, "index.html"));
 });
 
-// =====================================================
-// HEALTH CHECK
-// =====================================================
-
+// Health check
 app.get("/api/health", (req, res) => {
   res.json({
     success: true,
-    message: "AI Image Info & Voice Translator is running",
-    status: "online"
+    status: "online",
+    imageAnalysis: true,
+    voiceChat: true,
+    model: MODEL
   });
 });
 
-// =====================================================
-// BASE64 VALIDATION
-// =====================================================
+// Check API
+function checkAI(res) {
+  if (!ai) {
+    res.status(500).json({
+      success: false,
+      error: "GEMINI_API_KEY Vercel Environment Variables میں موجود نہیں۔"
+    });
+    return false;
+  }
+  return true;
+}
 
+// Validate Base64
 function getBase64Data(value) {
   if (typeof value !== "string") {
     throw new Error("Invalid file data.");
@@ -88,131 +72,30 @@ function getBase64Data(value) {
   return cleaned;
 }
 
-// =====================================================
-// ERROR CHECKING
-// =====================================================
-
-function getErrorStatus(error) {
-  return Number(
-    error.status ||
-    error.code ||
-    error.error?.code ||
-    0
-  );
-}
-
-function isQuotaError(error) {
-  const message = String(error.message || "").toLowerCase();
-
-  return (
-    getErrorStatus(error) === 429 ||
-    message.includes("resource_exhausted") ||
-    message.includes("quota") ||
-    message.includes("rate limit")
-  );
-}
-
-function isTemporaryError(error) {
-  const status = getErrorStatus(error);
-  const message = String(error.message || "").toLowerCase();
-
-  return (
-    [500, 502, 503, 504].includes(status) ||
-    message.includes("unavailable") ||
-    message.includes("high demand") ||
-    message.includes("overloaded") ||
-    message.includes("temporarily")
-  );
-}
-
-// =====================================================
-// GEMINI REQUEST WITH AUTOMATIC FALLBACK
-// =====================================================
-
+// Gemini request
 async function generateAI(contents) {
-  let lastError;
+  try {
+    const response = await ai.models.generateContent({
+      model: MODEL,
+      contents
+    });
 
-  for (const model of MODELS) {
-    console.log(`Trying Gemini model: ${model}`);
+    return response;
 
-    // Try each model up to 2 times for temporary errors
-    for (let attempt = 1; attempt <= 2; attempt++) {
-      try {
-        const response = await ai.models.generateContent({
-          model,
-          contents
-        });
+  } catch (error) {
+    console.error("Gemini API Error:", error);
 
-        console.log(`Gemini success: ${model}`);
-
-        return response;
-
-      } catch (error) {
-        lastError = error;
-
-        console.error(
-          `Model ${model}, attempt ${attempt} failed:`,
-          error.message
-        );
-
-        // Do not retry quota or authentication errors
-        if (isQuotaError(error)) {
-          throw error;
-        }
-
-        // Only switch models for temporary server errors
-        if (!isTemporaryError(error)) {
-          throw error;
-        }
-
-        // Retry same model once
-        if (attempt < 2) {
-          await new Promise(resolve =>
-            setTimeout(resolve, 1500)
-          );
-        }
-      }
-    }
-
-    console.log(`Switching from ${model} to next model...`);
+    throw new Error(
+      error.message || "Gemini API request failed."
+    );
   }
-
-  throw lastError;
 }
 
-// =====================================================
-// SEND ERROR RESPONSE
-// =====================================================
-
-function sendAIError(res, error, fallbackMessage) {
-  console.error("AI REQUEST ERROR:", error.message);
-
-  if (isQuotaError(error)) {
-    return res.status(429).json({
-      success: false,
-      error: "AI کی درخواست کی حد مکمل ہو گئی ہے۔ براہ کرم کچھ دیر بعد دوبارہ کوشش کریں۔"
-    });
-  }
-
-  if (isTemporaryError(error)) {
-    return res.status(503).json({
-      success: false,
-      error: "اس وقت تمام دستیاب AI ماڈلز مصروف ہیں۔ براہ کرم کچھ دیر بعد دوبارہ کوشش کریں۔"
-    });
-  }
-
-  return res.status(500).json({
-    success: false,
-    error: fallbackMessage
-  });
-}
-
-// =====================================================
-// IMAGE ANALYSIS
-// =====================================================
-
+// Image Analysis
 app.post("/api/analyze", async (req, res) => {
   try {
+    if (!checkAI(res)) return;
+
     const {
       imageBase64,
       mimeType,
@@ -225,9 +108,11 @@ app.post("/api/analyze", async (req, res) => {
       });
     }
 
-    if (
-      !["image/jpeg", "image/png", "image/webp"].includes(mimeType)
-    ) {
+    if (![
+      "image/jpeg",
+      "image/png",
+      "image/webp"
+    ].includes(mimeType)) {
       return res.status(400).json({
         error: "صرف JPEG، PNG اور WEBP تصاویر قابل قبول ہیں۔"
       });
@@ -240,28 +125,25 @@ app.post("/api/analyze", async (req, res) => {
 
     if (
       !inputBuffer.length ||
-      inputBuffer.length > 20 * 1024 * 1024
+      inputBuffer.length > 3 * 1024 * 1024
     ) {
       return res.status(400).json({
-        error: "تصویر خالی ہے یا اس کا سائز بہت زیادہ ہے۔"
+        error: "تصویر کا سائز 3MB سے کم رکھیں۔"
       });
     }
 
     const processedBuffer = await sharp(inputBuffer)
       .rotate()
       .resize({
-        width: 2048,
-        height: 2048,
+        width: 1600,
+        height: 1600,
         fit: "inside",
         withoutEnlargement: true
       })
       .jpeg({
-        quality: 85,
-        mozjpeg: true
+        quality: 80
       })
       .toBuffer();
-
-    const processedBase64 = processedBuffer.toString("base64");
 
     const prompt = `
 Analyze this image carefully.
@@ -269,22 +151,22 @@ Analyze this image carefully.
 Respond in ${language}.
 
 Include:
-1. A clear description of the image.
-2. Identify visible objects.
-3. Read and explain visible text.
-4. Describe colors and important details.
-5. Identify the setting or location only when reasonably clear.
-6. Describe other useful visual information.
+1. Clear description of the image.
+2. All visible objects.
+3. Visible text and its meaning.
+4. Colors and important details.
+5. Context and setting when identifiable.
+6. Other useful information.
 
-Do not invent details that cannot be seen.
-Use clear and understandable language.
+Do not invent details.
+Use simple and understandable language.
 `;
 
     const response = await generateAI([
       {
         inlineData: {
           mimeType: "image/jpeg",
-          data: processedBase64
+          data: processedBuffer.toString("base64")
         }
       },
       {
@@ -295,30 +177,30 @@ Use clear and understandable language.
     const description = response.text;
 
     if (!description) {
-      throw new Error("AI did not return an image description.");
+      throw new Error("AI نے کوئی جواب نہیں دیا۔");
     }
 
-    res.json({
+    return res.json({
       success: true,
       description,
       result: description
     });
 
   } catch (error) {
-    return sendAIError(
-      res,
-      error,
-      error.message || "تصویر کا تجزیہ کرتے وقت مسئلہ پیش آیا۔"
-    );
+    console.error("IMAGE ERROR:", error);
+
+    return res.status(500).json({
+      success: false,
+      error: error.message || "تصویر کا تجزیہ نہیں ہو سکا۔"
+    });
   }
 });
 
-// =====================================================
-// VOICE AI CHAT
-// =====================================================
-
+// Voice AI Chat
 app.post("/api/voice", async (req, res) => {
   try {
+    if (!checkAI(res)) return;
+
     const {
       audioBase64,
       mimeType,
@@ -331,7 +213,13 @@ app.post("/api/voice", async (req, res) => {
       });
     }
 
-    const allowedAudioTypes = [
+    // Remove codec parameters from browser MIME type
+    const audioType = mimeType
+      .toLowerCase()
+      .split(";")[0]
+      .trim();
+
+    const allowedTypes = [
       "audio/webm",
       "audio/wav",
       "audio/mpeg",
@@ -341,10 +229,10 @@ app.post("/api/voice", async (req, res) => {
       "audio/m4a",
       "audio/aac",
       "audio/flac",
-      "audio/3gpp"
+      "audio/opus"
     ];
 
-    if (!allowedAudioTypes.includes(mimeType)) {
+    if (!allowedTypes.includes(audioType)) {
       return res.status(400).json({
         error: "یہ آڈیو فارمیٹ سپورٹ نہیں ہوتا۔"
       });
@@ -352,46 +240,37 @@ app.post("/api/voice", async (req, res) => {
 
     const audioData = getBase64Data(audioBase64);
 
-    const audioBuffer = Buffer.from(audioData, "base64");
+    const audioBuffer = Buffer.from(
+      audioData,
+      "base64"
+    );
 
     if (
       !audioBuffer.length ||
-      audioBuffer.length > 20 * 1024 * 1024
+      audioBuffer.length > 3 * 1024 * 1024
     ) {
       return res.status(400).json({
-        error: "آڈیو فائل خالی ہے یا بہت بڑی ہے۔"
+        error: "آواز کی فائل 3MB سے کم رکھیں۔"
       });
     }
 
     const prompt = `
 Listen carefully to the user's voice.
 
-Understand exactly what the user is saying.
+Understand what the user is saying.
 
-The user may:
-- ask a question,
-- ask for information,
-- request help,
-- ask something about the website,
-- speak in Urdu,
-- speak in English,
-- or speak in another language.
+The user may ask questions, request information,
+or ask for help in Urdu, English, or another language.
 
-Your main task is to understand the user's request
-and give a useful answer.
+Do not merely translate the speech.
 
-Do NOT simply translate the user's speech.
-
-If the user asks a question, answer the question.
-If the user asks for information, provide the information.
-If the user gives a request, respond appropriately.
+Answer the user's actual question or request.
 
 Respond in ${language}.
 
-Use simple and clear language.
+Use clear and simple language.
 
-If the voice is unclear,
-say that the voice was not clear.
+If the voice is unclear, explain that it was not understood.
 
 Do not invent information.
 
@@ -401,7 +280,7 @@ Return only the final helpful answer.
     const response = await generateAI([
       {
         inlineData: {
-          mimeType,
+          mimeType: audioType,
           data: audioData
         }
       },
@@ -413,47 +292,37 @@ Return only the final helpful answer.
     const answer = response.text;
 
     if (!answer) {
-      throw new Error("AI did not return a voice answer.");
+      throw new Error("AI نے آواز کا جواب نہیں دیا۔");
     }
 
-    res.json({
+    return res.json({
       success: true,
       answer,
       result: answer
     });
 
   } catch (error) {
-    return sendAIError(
-      res,
-      error,
-      "آواز سمجھنے اور جواب دینے میں مسئلہ پیش آیا۔"
-    );
+    console.error("VOICE ERROR:", error);
+
+    return res.status(500).json({
+      success: false,
+      error: error.message || "آواز سمجھنے میں مسئلہ پیش آیا۔"
+    });
   }
 });
 
-// =====================================================
-// 404 HANDLER
-// =====================================================
-
+// 404 handler
 app.use((req, res) => {
   res.status(404).json({
     success: false,
-    error: "Requested API endpoint not found."
+    error: "Requested endpoint not found."
   });
 });
 
-// =====================================================
-// SERVER START
-// =====================================================
-
+// Start server
 app.listen(PORT, () => {
-  console.log("-----------------------------------");
-  console.log("AI Image Info & Voice Translator");
-  console.log("-----------------------------------");
-  console.log(`Server running on port ${PORT}`);
+  console.log("AI Image Info & Voice Translator running");
+  console.log("Model:", MODEL);
   console.log("Image Analysis: Ready");
-  console.log("Voice AI Chat: Ready");
-  console.log("Fallback Models: Enabled");
-  console.log("Status: Online");
-  console.log("-----------------------------------");
+  console.log("Voice AI: Ready");
 });
