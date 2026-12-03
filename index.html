@@ -6,197 +6,90 @@
 <title>AI Image Info & Voice Translator</title>
 
 <style>
-body {
-    font-family: Arial, sans-serif;
-    background: #eef2f7;
-    text-align: center;
-    padding: 25px;
-}
-.container {
-    background: white;
-    max-width: 600px;
-    margin: auto;
-    padding: 25px;
-    border-radius: 15px;
-    box-shadow: 0 4px 15px #ccc;
-}
-h1 { color: #174ea6; }
-button {
-    background: #174ea6;
-    color: white;
-    border: none;
-    padding: 12px 22px;
-    margin: 10px;
-    border-radius: 8px;
-    cursor: pointer;
-    transition: background 0.2s ease;
-}
-button.active-button,
-#recordButton.recording {
-    background: #198754 !important;
-}
-button:disabled {
-    opacity: 0.55;
-    cursor: not-allowed;
-}
-input[type="file"] {
-    margin: 10px;
-    max-width: 100%;
-}
-img {
-    max-width: 100%;
-    margin-top: 15px;
-    border-radius: 10px;
-}
-audio {
-    width: 100%;
-    margin-top: 15px;
-}
-#result, #voiceResult {
-    margin-top: 20px;
-    padding: 15px;
-    background: #f1f5f9;
-    border-radius: 8px;
-    min-height: 40px;
-    white-space: pre-wrap;
-}
-hr {
-    margin: 30px 0;
-    border: none;
-    border-top: 1px solid #ddd;
-}
-#recordButton {
-    width: 80px;
-    height: 80px;
-    border-radius: 50%;
-    font-size: 30px;
-    padding: 0;
-}
-#sendVoiceButton { font-size: 18px; }
-#recordStatus {
-    margin: 10px;
-    font-weight: bold;
-}
-#recordedAudio {
-    display: none;
-    margin: 15px auto;
-}
-.chat-section {
-    margin-top: 35px;
-    padding-top: 10px;
-}
-.chat-section h3 {
-    color: #174ea6;
-    margin-bottom: 8px;
-}
-.chat-subtitle {
-    color: #666;
-    font-size: 14px;
-    margin-bottom: 15px;
-}
-.chat-box {
-    background: #f8fafc;
-    border: 1px solid #dbe3ec;
-    border-radius: 14px;
-    overflow: hidden;
-    text-align: right;
-}
-.chat-messages {
-    height: 330px;
-    overflow-y: auto;
-    padding: 15px;
-}
-.chat-welcome {
-    background: #e8f0fe;
-    padding: 12px 15px;
-    border-radius: 12px;
-    margin-bottom: 10px;
-    line-height: 1.8;
-}
-.user-message, .ai-message {
-    max-width: 85%;
-    padding: 11px 14px;
-    margin: 10px 0;
-    border-radius: 12px;
-    line-height: 1.8;
-    white-space: pre-wrap;
-    overflow-wrap: break-word;
-}
-.user-message {
-    background: #dcfce7;
-    margin-right: auto;
-    margin-left: 0;
-}
-.ai-message {
-    background: #e8f0fe;
-    margin-left: auto;
-    margin-right: 0;
-}
-.chat-input-area {
-    display: flex;
-    gap: 8px;
-    padding: 12px;
-    background: white;
-    border-top: 1px solid #dbe3ec;
-}
-#chatInput {
-    flex: 1;
-    min-width: 0;
-    padding: 12px;
-    border: 1px solid #cbd5e1;
-    border-radius: 10px;
-    outline: none;
-    font-size: 16px;
-    font-family: Arial, sans-serif;
-    direction: rtl;
-}
-#chatInput:focus { border-color: #174ea6; }
-#sendChatButton {
-    margin: 0;
-    white-space: nowrap;
-}
-#chatStatus {
-    min-height: 22px;
-    padding: 5px 15px;
-    color: #666;
-    font-size: 13px;
-}
-@media (max-width: 600px) {
-    body { padding: 12px; }
-    .container { padding: 15px; }
-    .chat-messages { height: 300px; }
-    .chat-input-area { flex-direction: column; }
-    #sendChatButton { width: 100%; }
-    .user-message, .ai-message { max-width: 92%; }
+body{font-family:Arial,sans-serif;background:#eef2f7;text-align:center;padding:25px}
+.container{background:white;max-width:600px;margin:auto;padding:25px;border-radius:15px;box-shadow:0 4px 15px #ccc}
+h1,h3{color:#174ea6}
+button{background:#174ea6;color:white;border:0;padding:12px 22px;margin:10px;border-radius:8px;cursor:pointer}
+button:disabled{opacity:.55;cursor:not-allowed}
+button.active-button,#recordButton.recording{background:#198754}
+input[type=file]{margin:10px;max-width:100%}
+img{max-width:100%;margin-top:15px;border-radius:10px}
+audio{width:100%;margin-top:15px}
+#result,#voiceResult{margin-top:20px;padding:15px;background:#f1f5f9;border-radius:8px;min-height:40px;white-space:pre-wrap}
+hr{margin:30px 0;border:0;border-top:1px solid #ddd}
+#recordButton{width:80px;height:80px;border-radius:50%;font-size:30px;padding:0}
+#recordStatus{margin:10px;font-weight:bold}
+#recordedAudio{display:none;margin:15px auto}
+.chat-section{margin-top:35px;padding-top:10px}
+.chat-box{background:#f8fafc;border:1px solid #dbe3ec;border-radius:14px;overflow:hidden;text-align:right}
+.chat-messages{height:330px;overflow-y:auto;padding:15px}
+.chat-welcome{background:#e8f0fe;padding:12px 15px;border-radius:12px;margin-bottom:10px;line-height:1.8}
+.user-message,.ai-message{max-width:85%;padding:11px 14px;margin:10px 0;border-radius:12px;line-height:1.8;white-space:pre-wrap;overflow-wrap:break-word}
+.user-message{background:#dcfce7;margin-right:auto;margin-left:0}
+.ai-message{background:#e8f0fe;margin-left:auto;margin-right:0}
+.chat-input-area{display:flex;gap:8px;padding:12px;background:white;border-top:1px solid #dbe3ec}
+#chatInput{flex:1;min-width:0;padding:12px;border:1px solid #cbd5e1;border-radius:10px;font-size:16px;direction:rtl}
+#sendChatButton{margin:0;white-space:nowrap}
+#chatStatus{min-height:22px;padding:5px 15px;color:#666;font-size:13px}
+#authSection{max-width:420px;margin:40px auto}
+#authSection input{display:block;box-sizing:border-box;width:100%;padding:13px;margin:12px 0;border:1px solid #cbd5e1;border-radius:8px;font-size:16px;direction:ltr}
+#authMessage{color:#c62828;white-space:pre-wrap}
+#logoutButton{background:#dc3545}
+#appSection{display:none}
+@media(max-width:600px){
+body{padding:12px}
+.container{padding:15px}
+.chat-messages{height:300px}
+.chat-input-area{flex-direction:column}
+#sendChatButton{width:100%}
+.user-message,.ai-message{max-width:92%}
 }
 </style>
 </head>
 
 <body>
+
+<!-- LOGIN AND SIGNUP -->
+
+<div class="container" id="authSection">
+<h1>AI Image Info & Voice Translator</h1>
+<h2 id="authTitle">Login</h2>
+
+<input type="email" id="authEmail" placeholder="اپنا Email لکھیں">
+<input type="password" id="authPassword" placeholder="اپنا Password لکھیں">
+
+<button id="loginButton" onclick="loginUser()">Login</button>
+<button id="signupButton" onclick="signupUser()">Signup</button>
+
+<p id="authMessage"></p>
+</div>
+
+<!-- MAIN APPLICATION -->
+
+<div id="appSection">
 <div class="container">
 
 <h1>AI Image Info & Voice Translator</h1>
+
+<p id="userEmail"></p>
+<button id="logoutButton" onclick="logoutUser()">Logout</button>
+
+<hr>
 
 <h3>تصویر منتخب کریں</h3>
 <input type="file" id="imageInput" accept="image/*">
 
 <div>
-    <img id="preview" style="display:none;">
+<img id="preview" style="display:none;">
 </div>
 
 <br>
 
-<button id="analyzeButton" onclick="analyzeImage()">
-    معلومات حاصل کریں
-</button>
+<button id="analyzeButton" onclick="analyzeImage()">معلومات حاصل کریں</button>
 
-<div id="result">
-    تصویر منتخب کرنے کے بعد معلومات یہاں ظاہر ہوں گی۔
-</div>
+<div id="result">تصویر منتخب کرنے کے بعد معلومات یہاں ظاہر ہوں گی۔</div>
 
-<button id="speakButton" onclick="speakText()">
-    تفصیلات آواز میں سنیں
-</button>
+<button id="speakButton" onclick="speakText()">تفصیلات آواز میں سنیں</button>
 
 <hr>
 
@@ -204,423 +97,367 @@ hr {
 
 <button id="recordButton" onclick="toggleRecording()">🎤</button>
 
-<div id="recordStatus">
-    بٹن دبائیں اور اپنی بات کہیں
-</div>
+<div id="recordStatus">بٹن دبائیں اور اپنی بات کہیں</div>
 
 <audio id="recordedAudio" controls></audio>
 <br>
 
-<button id="sendVoiceButton" onclick="sendVoiceToAI()" disabled>
-    ➤ آواز AI کو بھیجیں
-</button>
+<button id="sendVoiceButton" onclick="sendVoiceToAI()" disabled>➤ آواز AI کو بھیجیں</button>
 
-<div id="voiceResult">
-    آپ کی آواز کا جواب یہاں ظاہر ہوگا۔
-</div>
+<div id="voiceResult">آپ کی آواز کا جواب یہاں ظاہر ہوگا۔</div>
 
 <hr>
 
 <div class="chat-section">
-    <h3>🤖 AI Chat</h3>
+<h3>🤖 AI Chat</h3>
+<div>AI سے سوال کریں اور جواب حاصل کریں</div>
 
-    <div class="chat-subtitle">
-        AI سے سوال کریں اور جواب حاصل کریں
-    </div>
+<div class="chat-box">
+<div id="chatMessages" class="chat-messages">
+<div class="chat-welcome">
+السلام علیکم! 👋<br>
+میں AI Assistant ہوں۔ آپ مجھ سے کوئی بھی سوال پوچھ سکتے ہیں۔
+</div>
+</div>
 
-    <div class="chat-box">
-        <div id="chatMessages" class="chat-messages">
-            <div class="chat-welcome">
-                السلام علیکم! 👋<br>
-                میں AI Assistant ہوں۔ آپ مجھ سے کوئی بھی سوال پوچھ سکتے ہیں۔
-            </div>
-        </div>
+<div id="chatStatus"></div>
 
-        <div id="chatStatus"></div>
-
-        <div class="chat-input-area">
-            <input
-                type="text"
-                id="chatInput"
-                placeholder="اپنا سوال یہاں لکھیں..."
-                autocomplete="off"
-            >
-            <button id="sendChatButton" onclick="sendChatMessage()">
-                پیغام بھیجیں
-            </button>
-        </div>
-    </div>
+<div class="chat-input-area">
+<input type="text" id="chatInput" placeholder="اپنا سوال یہاں لکھیں..." autocomplete="off">
+<button id="sendChatButton" onclick="sendChatMessage()">پیغام بھیجیں</button>
+</div>
+</div>
 </div>
 
 </div>
+</div>
+
+<!-- FIREBASE AUTHENTICATION -->
+
+<script type="module">
+
+import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+
+import {
+getAuth,
+createUserWithEmailAndPassword,
+signInWithEmailAndPassword,
+signOut,
+onAuthStateChanged
+} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+
+const firebaseConfig = {
+apiKey: "AIzaSyCLqKElLxFB__3QhZv7nKex9nAgWrHsr9Y",
+authDomain: "ai-image-info-voice-translator.firebaseapp.com",
+projectId: "ai-image-info-voice-translator",
+storageBucket: "ai-image-info-voice-translator.firebasestorage.app",
+messagingSenderId: "196304747364",
+appId: "1:196304747364:web:7c7401602e25996a895871",
+measurementId: "G-2MHECP04HV"
+};
+
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+
+const authMessage = document.getElementById("authMessage");
+
+onAuthStateChanged(auth, user => {
+if(user){
+document.getElementById("authSection").style.display="none";
+document.getElementById("appSection").style.display="block";
+document.getElementById("userEmail").innerText="Login: "+user.email;
+}else{
+document.getElementById("authSection").style.display="block";
+document.getElementById("appSection").style.display="none";
+}
+});
+
+window.loginUser = async function(){
+const email=document.getElementById("authEmail").value.trim();
+const password=document.getElementById("authPassword").value;
+
+if(!email || !password){
+authMessage.innerText="Email اور Password لکھیں۔";
+return;
+}
+
+try{
+await signInWithEmailAndPassword(auth,email,password);
+authMessage.innerText="";
+}catch(error){
+authMessage.innerText="Login Error: "+error.message;
+}
+};
+
+window.signupUser = async function(){
+const email=document.getElementById("authEmail").value.trim();
+const password=document.getElementById("authPassword").value;
+
+if(!email || !password){
+authMessage.innerText="Email اور Password لکھیں۔";
+return;
+}
+
+if(password.length<6){
+authMessage.innerText="Password کم از کم 6 حروف کا ہونا چاہیے۔";
+return;
+}
+
+try{
+await createUserWithEmailAndPassword(auth,email,password);
+authMessage.innerText="";
+}catch(error){
+authMessage.innerText="Signup Error: "+error.message;
+}
+};
+
+window.logoutUser = async function(){
+try{
+await signOut(auth);
+}catch(error){
+alert(error.message);
+}
+};
+
+</script>
+
+<!-- EXISTING AI FUNCTIONS -->
 
 <script>
 
-/* IMAGE ANALYSIS */
-
-async function analyzeImage() {
-    const imageInput = document.getElementById("imageInput");
-    const result = document.getElementById("result");
-    const button = document.getElementById("analyzeButton");
-
-    if (!imageInput.files || imageInput.files.length === 0) {
-        result.innerText = "براہ کرم پہلے تصویر منتخب کریں۔";
-        return;
-    }
-
-    const file = imageInput.files[0];
-
-    button.classList.add("active-button");
-    button.disabled = true;
-    result.innerText = "AI تصویر کا تجزیہ کر رہا ہے، براہ کرم انتظار کریں...";
-
-    try {
-        const imageBase64 = await fileToBase64(file);
-
-        const response = await fetch("/api/analyze", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-                imageBase64,
-                mimeType: file.type,
-                language: "Urdu"
-            })
-        });
-
-        const data = await response.json();
-
-        if (!response.ok) {
-            throw new Error(data.error || "AI سے جواب حاصل نہیں ہو سکا۔");
-        }
-
-        result.innerText = data.description || "AI نے کوئی جواب نہیں دیا۔";
-
-    } catch (error) {
-        console.error("Image Error:", error);
-        result.innerText =
-            "AI سے جواب حاصل نہیں ہو سکا۔\n\nError: " +
-            error.message;
-    } finally {
-        button.classList.remove("active-button");
-        button.disabled = false;
-    }
+async function authHeaders(){
+const {getAuth}=await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js");
+const user=getAuth().currentUser;
+if(!user) throw new Error("براہ کرم پہلے Login کریں۔");
+const token=await user.getIdToken();
+return {
+"Content-Type":"application/json",
+"Authorization":"Bearer "+token
+};
 }
 
-/* FILE TO BASE64 */
+async function analyzeImage(){
+const imageInput=document.getElementById("imageInput");
+const result=document.getElementById("result");
+const button=document.getElementById("analyzeButton");
 
-function fileToBase64(file) {
-    return new Promise((resolve, reject) => {
-        const reader = new FileReader();
-
-        reader.onload = () => resolve(reader.result.split(",")[1]);
-        reader.onerror = error => reject(error);
-
-        reader.readAsDataURL(file);
-    });
+if(!imageInput.files.length){
+result.innerText="براہ کرم پہلے تصویر منتخب کریں۔";
+return;
 }
 
-/* SPEAK IMAGE RESULT */
+const file=imageInput.files[0];
+button.disabled=true;
+result.innerText="AI تصویر کا تجزیہ کر رہا ہے...";
 
-function speakText() {
-    const button = document.getElementById("speakButton");
-    const text = document.getElementById("result").innerText.trim();
-
-    if (!text) return;
-
-    if (window.speechSynthesis.speaking) {
-        window.speechSynthesis.cancel();
-        button.classList.remove("active-button");
-        return;
-    }
-
-    button.classList.add("active-button");
-    window.speechSynthesis.cancel();
-
-    const speech = new SpeechSynthesisUtterance(text);
-    speech.lang = "ur-PK";
-    speech.rate = 0.8;
-    speech.pitch = 1;
-    speech.volume = 1;
-
-    const voices = window.speechSynthesis.getVoices();
-    const urduVoice = voices.find(voice =>
-        voice.lang.toLowerCase().startsWith("ur")
-    );
-
-    if (urduVoice) speech.voice = urduVoice;
-
-    speech.onend = () => button.classList.remove("active-button");
-    speech.onerror = () => button.classList.remove("active-button");
-
-    window.speechSynthesis.speak(speech);
+try{
+const imageBase64=await fileToBase64(file);
+const response=await fetch("/api/analyze",{
+method:"POST",
+headers:await authHeaders(),
+body:JSON.stringify({imageBase64,mimeType:file.type,language:"Urdu"})
+});
+const data=await response.json();
+if(!response.ok) throw new Error(data.error||"AI جواب نہیں دے سکا۔");
+result.innerText=data.description||"AI نے جواب نہیں دیا۔";
+}catch(error){
+result.innerText="Error: "+error.message;
+}finally{
+button.disabled=false;
+}
 }
 
-/* IMAGE PREVIEW */
+function fileToBase64(file){
+return new Promise((resolve,reject)=>{
+const reader=new FileReader();
+reader.onload=()=>resolve(reader.result.split(",")[1]);
+reader.onerror=reject;
+reader.readAsDataURL(file);
+});
+}
 
-document.getElementById("imageInput").addEventListener("change", function(event) {
-    const file = event.target.files[0];
-    if (!file) return;
+function speakText(){
+const button=document.getElementById("speakButton");
+const text=document.getElementById("result").innerText.trim();
+if(!text)return;
 
-    const preview = document.getElementById("preview");
-    const reader = new FileReader();
+if(window.speechSynthesis.speaking){
+window.speechSynthesis.cancel();
+button.classList.remove("active-button");
+return;
+}
 
-    reader.onload = function(e) {
-        preview.src = e.target.result;
-        preview.style.display = "block";
-    };
+const speech=new SpeechSynthesisUtterance(text);
+speech.lang="ur-PK";
+speech.rate=.8;
+const voices=window.speechSynthesis.getVoices();
+const voice=voices.find(v=>v.lang.toLowerCase().startsWith("ur"));
+if(voice)speech.voice=voice;
+speech.onend=()=>button.classList.remove("active-button");
+button.classList.add("active-button");
+window.speechSynthesis.speak(speech);
+}
 
-    reader.readAsDataURL(file);
+document.getElementById("imageInput").addEventListener("change",function(event){
+const file=event.target.files[0];
+if(!file)return;
+const reader=new FileReader();
+reader.onload=e=>{
+const preview=document.getElementById("preview");
+preview.src=e.target.result;
+preview.style.display="block";
+};
+reader.readAsDataURL(file);
 });
 
-/* VOICE RECORDING */
+let mediaRecorder=null;
+let audioChunks=[];
+let recordedAudioBlob=null;
 
-let mediaRecorder = null;
-let audioChunks = [];
-let recordedAudioBlob = null;
+async function toggleRecording(){
+const recordButton=document.getElementById("recordButton");
+const recordStatus=document.getElementById("recordStatus");
 
-async function toggleRecording() {
-    const recordButton = document.getElementById("recordButton");
-    const recordStatus = document.getElementById("recordStatus");
+if(mediaRecorder===null || mediaRecorder.state==="inactive"){
+try{
+const stream=await navigator.mediaDevices.getUserMedia({audio:true});
+audioChunks=[];
+recordedAudioBlob=null;
+mediaRecorder=new MediaRecorder(stream);
 
-    if (mediaRecorder === null || mediaRecorder.state === "inactive") {
-        try {
-            const stream = await navigator.mediaDevices.getUserMedia({
-                audio: true
-            });
+mediaRecorder.ondataavailable=event=>{
+if(event.data.size>0)audioChunks.push(event.data);
+};
 
-            audioChunks = [];
-            recordedAudioBlob = null;
+mediaRecorder.onstop=()=>{
+recordedAudioBlob=new Blob(audioChunks,{type:mediaRecorder.mimeType||"audio/webm"});
+const audio=document.getElementById("recordedAudio");
+audio.src=URL.createObjectURL(recordedAudioBlob);
+audio.style.display="block";
+document.getElementById("sendVoiceButton").disabled=false;
+recordStatus.innerText="آواز ریکارڈ ہوگئی ہے۔";
+recordButton.innerText="🎤";
+recordButton.classList.remove("recording");
+};
 
-            mediaRecorder = new MediaRecorder(stream);
+mediaRecorder.start();
+recordButton.innerText="⏹️";
+recordButton.classList.add("recording");
+recordStatus.innerText="ریکارڈنگ جاری ہے...";
 
-            mediaRecorder.ondataavailable = function(event) {
-                if (event.data.size > 0) {
-                    audioChunks.push(event.data);
-                }
-            };
-
-            mediaRecorder.onstop = function() {
-                const audioBlob = new Blob(audioChunks, {
-                    type: mediaRecorder.mimeType || "audio/webm"
-                });
-
-                recordedAudioBlob = audioBlob;
-
-                const audioURL = URL.createObjectURL(audioBlob);
-                const recordedAudio = document.getElementById("recordedAudio");
-
-                recordedAudio.src = audioURL;
-                recordedAudio.style.display = "block";
-
-                document.getElementById("sendVoiceButton").disabled = false;
-
-                recordStatus.innerText =
-                    "آواز ریکارڈ ہو گئی ہے۔ اسے سنیں اور پھر AI کو بھیجیں۔";
-
-                recordButton.innerText = "🎤";
-                recordButton.classList.remove("recording");
-            };
-
-            mediaRecorder.start();
-
-            recordButton.innerText = "⏹️";
-            recordButton.classList.add("recording");
-            recordStatus.innerText = "🟢 ریکارڈنگ جاری ہے... اپنی بات کہیں";
-
-        } catch (error) {
-            console.error("Microphone Error:", error);
-            recordStatus.innerText =
-                "مائیکروفون استعمال نہیں ہو سکا۔ براہ کرم Microphone کی اجازت دیں۔";
-            recordButton.classList.remove("recording");
-        }
-
-    } else {
-        mediaRecorder.stop();
-
-        if (mediaRecorder.stream) {
-            mediaRecorder.stream.getTracks().forEach(track => track.stop());
-        }
-    }
+}catch(error){
+recordStatus.innerText="مائیکروفون کی اجازت دیں۔ "+error.message;
+}
+}else{
+mediaRecorder.stop();
+mediaRecorder.stream.getTracks().forEach(track=>track.stop());
+}
 }
 
-/* SEND VOICE TO AI */
-
-async function sendVoiceToAI() {
-    const sendButton = document.getElementById("sendVoiceButton");
-    const voiceResult = document.getElementById("voiceResult");
-
-    if (!recordedAudioBlob) {
-        voiceResult.innerText = "براہ کرم پہلے اپنی آواز ریکارڈ کریں۔";
-        return;
-    }
-
-    sendButton.classList.add("active-button");
-    sendButton.disabled = true;
-
-    voiceResult.innerText =
-        "🎤 آپ کی آواز AI کو بھیجی جا رہی ہے...\n\nبراہ کرم انتظار کریں۔";
-
-    try {
-        const audioBase64 = await blobToBase64(recordedAudioBlob);
-
-        const response = await fetch("/api/voice", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-                audioBase64,
-                mimeType: recordedAudioBlob.type,
-                language: "Urdu"
-            })
-        });
-
-        const data = await response.json();
-
-        if (!response.ok) {
-            throw new Error(data.error || "AI سے جواب حاصل نہیں ہو سکا۔");
-        }
-
-        voiceResult.innerText =
-            data.answer || data.description || "AI نے کوئی جواب نہیں دیا۔";
-
-        speakVoiceAnswer(voiceResult.innerText);
-
-    } catch (error) {
-        console.error("Voice AI Error:", error);
-
-        voiceResult.innerText =
-            "AI سے آواز کا جواب حاصل نہیں ہو سکا۔\n\nError: " +
-            error.message;
-
-    } finally {
-        sendButton.classList.remove("active-button");
-        sendButton.disabled = false;
-    }
+function blobToBase64(blob){
+return new Promise((resolve,reject)=>{
+const reader=new FileReader();
+reader.onloadend=()=>resolve(reader.result.split(",")[1]);
+reader.onerror=reject;
+reader.readAsDataURL(blob);
+});
 }
 
-/* AUDIO BLOB TO BASE64 */
+async function sendVoiceToAI(){
+const button=document.getElementById("sendVoiceButton");
+const result=document.getElementById("voiceResult");
 
-function blobToBase64(blob) {
-    return new Promise((resolve, reject) => {
-        const reader = new FileReader();
-
-        reader.onloadend = function() {
-            resolve(reader.result.split(",")[1]);
-        };
-
-        reader.onerror = error => reject(error);
-        reader.readAsDataURL(blob);
-    });
+if(!recordedAudioBlob){
+result.innerText="پہلے آواز ریکارڈ کریں۔";
+return;
 }
 
-/* SPEAK VOICE AI ANSWER */
+button.disabled=true;
+result.innerText="آواز AI کو بھیجی جا رہی ہے...";
 
-function speakVoiceAnswer(text) {
-    if (!text) return;
-
-    window.speechSynthesis.cancel();
-
-    const speech = new SpeechSynthesisUtterance(text);
-    speech.lang = "ur-PK";
-    speech.rate = 0.8;
-    speech.pitch = 1;
-    speech.volume = 1;
-
-    const voices = window.speechSynthesis.getVoices();
-    const urduVoice = voices.find(voice =>
-        voice.lang.toLowerCase().startsWith("ur")
-    );
-
-    if (urduVoice) speech.voice = urduVoice;
-
-    window.speechSynthesis.speak(speech);
+try{
+const audioBase64=await blobToBase64(recordedAudioBlob);
+const response=await fetch("/api/voice",{
+method:"POST",
+headers:await authHeaders(),
+body:JSON.stringify({
+audioBase64,
+mimeType:recordedAudioBlob.type,
+language:"Urdu"
+})
+});
+const data=await response.json();
+if(!response.ok)throw new Error(data.error||"AI جواب نہیں دے سکا۔");
+result.innerText=data.answer||data.description||"AI نے جواب نہیں دیا۔";
+speakVoiceAnswer(result.innerText);
+}catch(error){
+result.innerText="Error: "+error.message;
+}finally{
+button.disabled=false;
+}
 }
 
-/* PROFESSIONAL AI CHAT */
+function speakVoiceAnswer(text){
+const speech=new SpeechSynthesisUtterance(text);
+speech.lang="ur-PK";
+speech.rate=.8;
+window.speechSynthesis.cancel();
+window.speechSynthesis.speak(speech);
+}
 
-const chatInput = document.getElementById("chatInput");
-const sendChatButton = document.getElementById("sendChatButton");
-const chatMessages = document.getElementById("chatMessages");
-const chatStatus = document.getElementById("chatStatus");
+const chatInput=document.getElementById("chatInput");
+const sendChatButton=document.getElementById("sendChatButton");
+const chatMessages=document.getElementById("chatMessages");
+const chatStatus=document.getElementById("chatStatus");
 
-chatInput.addEventListener("keydown", function(event) {
-    if (event.key === "Enter") {
-        event.preventDefault();
-        sendChatMessage();
-    }
+chatInput.addEventListener("keydown",event=>{
+if(event.key==="Enter"){
+event.preventDefault();
+sendChatMessage();
+}
 });
 
-/* ADD CHAT MESSAGE */
-
-function addChatMessage(message, type) {
-    const div = document.createElement("div");
-
-    div.className = type === "user" ? "user-message" : "ai-message";
-    div.textContent = message;
-
-    chatMessages.appendChild(div);
-    chatMessages.scrollTop = chatMessages.scrollHeight;
+function addChatMessage(message,type){
+const div=document.createElement("div");
+div.className=type==="user"?"user-message":"ai-message";
+div.textContent=message;
+chatMessages.appendChild(div);
+chatMessages.scrollTop=chatMessages.scrollHeight;
 }
 
-/* SEND CHAT MESSAGE */
+async function sendChatMessage(){
+const question=chatInput.value.trim();
+if(!question || sendChatButton.disabled)return;
 
-async function sendChatMessage() {
-    const question = chatInput.value.trim();
+addChatMessage(question,"user");
+chatInput.value="";
+sendChatButton.disabled=true;
+chatStatus.innerText="AI جواب تیار کر رہا ہے...";
 
-    if (!question) return;
+try{
+const response=await fetch("/api/chat",{
+method:"POST",
+headers:await authHeaders(),
+body:JSON.stringify({message:question,language:"Urdu"})
+});
+const data=await response.json();
+if(!response.ok)throw new Error(data.error||"AI جواب نہیں دے سکا۔");
 
-    if (sendChatButton.disabled) return;
+const answer=data.reply||data.answer;
+if(!answer)throw new Error("AI نے جواب نہیں بھیجا۔");
 
-    addChatMessage(question, "user");
-    chatInput.value = "";
-
-    sendChatButton.disabled = true;
-    sendChatButton.classList.add("active-button");
-
-    chatStatus.innerText = "AI جواب تیار کر رہا ہے، براہ کرم انتظار کریں...";
-
-    try {
-        const response = await fetch("/api/chat", {
-            method: "POST",
-            headers: {
-                "Content-Type": "application/json"
-            },
-            body: JSON.stringify({
-                message: question,
-                language: "Urdu"
-            })
-        });
-
-        const data = await response.json();
-
-        if (!response.ok) {
-            throw new Error(data.error || "AI سے جواب حاصل نہیں ہو سکا۔");
-        }
-
-        const answer = data.reply || data.answer;
-
-        if (!answer) {
-            throw new Error("AI نے کوئی جواب نہیں بھیجا۔");
-        }
-
-        addChatMessage(answer, "ai");
-        chatStatus.innerText = "جواب موصول ہو گیا۔";
-
-    } catch (error) {
-        console.error("Chat Error:", error);
-
-        chatStatus.innerText = "پیغام بھیجنے میں مسئلہ پیش آیا۔";
-        addChatMessage(
-            "معذرت، جواب حاصل نہیں ہو سکا۔\nError: " + error.message,
-            "ai"
-        );
-
-    } finally {
-        sendChatButton.disabled = false;
-        sendChatButton.classList.remove("active-button");
-        chatInput.focus();
-    }
+addChatMessage(answer,"ai");
+chatStatus.innerText="جواب موصول ہوگیا۔";
+}catch(error){
+chatStatus.innerText="پیغام بھیجنے میں مسئلہ پیش آیا۔";
+addChatMessage("معذرت، جواب حاصل نہیں ہو سکا۔ "+error.message,"ai");
+}finally{
+sendChatButton.disabled=false;
+chatInput.focus();
+}
 }
 
 </script>
+
 </body>
 </html>
