@@ -1,4 +1,3 @@
-ا
 const { GoogleGenAI } = require("@google/genai");
 
 const MODEL = "gemini-3.5-flash-lite";
@@ -23,7 +22,11 @@ module.exports = async (req, res) => {
             });
         }
 
-        const { audioBase64, mimeType, language = "Urdu" } = req.body || {};
+        const {
+            audioBase64,
+            mimeType,
+            language = "Urdu"
+        } = req.body || {};
 
         if (!audioBase64 || !mimeType) {
             return res.status(400).json({
@@ -32,12 +35,21 @@ module.exports = async (req, res) => {
             });
         }
 
-        const audioType = mimeType.toLowerCase().split(";")[0].trim();
+        const audioType = mimeType
+            .toLowerCase()
+            .split(";")[0]
+            .trim();
 
         const allowedTypes = [
-            "audio/webm", "audio/wav", "audio/mpeg",
-            "audio/mp3", "audio/ogg", "audio/mp4",
-            "audio/m4a", "audio/aac", "audio/flac",
+            "audio/webm",
+            "audio/wav",
+            "audio/mpeg",
+            "audio/mp3",
+            "audio/ogg",
+            "audio/mp4",
+            "audio/m4a",
+            "audio/aac",
+            "audio/flac",
             "audio/opus"
         ];
 
@@ -48,7 +60,10 @@ module.exports = async (req, res) => {
             });
         }
 
-        const audioData = audioBase64.replace(/^data:[^;]+;base64,/i, "");
+        const audioData = audioBase64.replace(
+            /^data:[^;]+;base64,/i,
+            ""
+        );
 
         if (!/^[A-Za-z0-9+/]*={0,2}$/.test(audioData)) {
             return res.status(400).json({
@@ -59,7 +74,10 @@ module.exports = async (req, res) => {
 
         const audioBuffer = Buffer.from(audioData, "base64");
 
-        if (!audioBuffer.length || audioBuffer.length > 3 * 1024 * 1024) {
+        if (
+            !audioBuffer.length ||
+            audioBuffer.length > 3 * 1024 * 1024
+        ) {
             return res.status(400).json({
                 success: false,
                 error: "آواز کی فائل 3MB سے کم رکھیں۔"
