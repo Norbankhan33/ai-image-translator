@@ -1,5 +1,3 @@
-const { GoogleGenAI } = require("@google/genai");
-
 module.exports = async (req, res) => {
     res.setHeader("Content-Type", "application/json");
 
@@ -25,36 +23,53 @@ module.exports = async (req, res) => {
         if (!text || typeof text !== "string" || !text.trim()) {
             return res.status(400).json({
                 success: false,
-                error: "براہ کرم ویڈیو کے لیے بولنے کا متن لکھیں۔"
+                error: "براہِ کرم ویڈیو کے لیے بولنے کا متن لکھیں۔"
             });
         }
 
-        const ai = new GoogleGenAI({ apiKey });
+        const apiUrl =
+            "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent?key=" +
+            encodeURIComponent(apiKey);
 
-        const response = await ai.models.generateContent({
-            model: "gemini-2.5-flash-preview-tts",
-            contents: [{
-                parts: [{
-                    text: text.trim()
-                }]
-            }],
-            config: {
-                responseModalities: ["AUDIO"],
-                speechConfig: {
-                    voiceConfig: {
-                        prebuiltVoiceConfig: {
-                            voiceName: "Kore"
+        const response = await fetch(apiUrl, {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+                contents: [{
+                    parts: [{
+                        text: text.trim()
+                    }]
+                }],
+                generationConfig: {
+                    responseModalities: ["AUDIO"],
+                    speechConfig: {
+                        voiceConfig: {
+                            prebuiltVoiceConfig: {
+                                voiceName: "Kore"
+                            }
                         }
                     }
                 }
-            }
+            })
         });
 
-        const audioData = response.candidates?.[0]?.content?.parts
+        const result = await response.json();
+
+        if (!response.ok) {
+            console.error("GEMINI TTS API ERROR:", result);
+
+            throw new Error(
+                result.error?.message || "Gemini سے آواز تیار نہیں ہو سکی۔"
+            );
+        }
+
+        const audioData = result.candidates?.[0]?.content?.parts
             ?.find(part => part.inlineData)?.inlineData;
 
         if (!audioData?.data) {
-            throw new Error("آواز تیار نہیں ہو سکی۔");
+            throw new Error("Gemini نے آڈیو واپس نہیں بھیجی۔");
         }
 
         return res.status(200).json({
@@ -68,7 +83,7 @@ module.exports = async (req, res) => {
 
         return res.status(500).json({
             success: false,
-            error: error.message || "آواز بنانے میں خرابی پیش آئی۔"
+            error: error.message || "ویڈیو کی آواز بنانے میں مسئلہ پیش آیا۔"
         });
     }
 };
