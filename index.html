@@ -43,6 +43,7 @@ hr{margin:30px 0;border:0;border-top:1px solid #ddd}
 .video-preview-card{background:#f8fafc;border:1px solid #dbe3ec;border-radius:10px;padding:8px;min-width:0}
 .video-preview-card img{width:100%;height:130px;object-fit:cover;margin:5px 0}
 .video-field{width:100%;padding:12px;margin:8px 0;border:1px solid #cbd5e1;border-radius:8px;font-size:16px}
+#videoSpeechText{direction:rtl;min-height:100px;font-family:Arial,sans-serif}
 #makeVideoButton{width:90%;max-width:300px}
 #videoStatus{min-height:28px;margin:12px 0;white-space:pre-wrap;line-height:1.7}
 #generatedVideo{display:none;background:#000;border-radius:10px}
@@ -70,8 +71,8 @@ hr{margin:30px 0;border:0;border-top:1px solid #ddd}
 <button id="logoutButton" onclick="logoutUser()">Logout</button><hr>
 
 <section class="video-section">
-<h3>🎬 دو تصاویر سے 30 سیکنڈ کی ویڈیو بنائیں</h3>
-<p class="video-note">دو تصاویر منتخب کریں، دونوں کے نیچے ٹائٹل لکھیں، پھر ویڈیو بنائیں۔ پہلے منظر سے دوسرے منظر میں تبدیلی ہوگی۔</p>
+<h3>🎬 دو تصاویر سے آواز والی 30 سیکنڈ کی ویڈیو بنائیں</h3>
+<p class="video-note">دو تصاویر منتخب کریں، دونوں کے ٹائٹل اور بولنے کے الفاظ لکھیں۔ AI اردو آواز بنائے گا اور ویڈیو میں شامل کرے گا۔ تصاویر حرکت نہیں کریں گی۔</p>
 <div class="video-preview-grid">
 <div class="video-preview-card"><strong>پہلی تصویر</strong>
 <input type="file" id="videoImageOne" accept="image/*">
@@ -83,11 +84,12 @@ hr{margin:30px 0;border:0;border-top:1px solid #ddd}
 <img id="videoPreviewTwo" alt="دوسری تصویر" style="display:none">
 <input class="video-field" type="text" id="videoTitleTwo" maxlength="80" placeholder="دوسری تصویر کا ٹائٹل">
 </div></div>
-<button id="makeVideoButton" onclick="createTwoImageVideo()">🎥 ویڈیو بنائیں</button>
-<div id="videoStatus">دونوں تصاویر منتخب کریں۔ ویڈیو کا دورانیہ 30 سیکنڈ ہوگا۔</div>
+<textarea class="video-field" id="videoSpeechText" maxlength="1500" rows="4" placeholder="یہاں وہ الفاظ لکھیں جو ویڈیو میں اردو آواز کے ساتھ بولے جائیں گے۔"></textarea>
+<button id="makeVideoButton" onclick="createTwoImageVideo()">🎥 آواز والی ویڈیو بنائیں</button>
+<div id="videoStatus">دونوں تصاویر منتخب کریں اور بولنے کے الفاظ لکھیں۔</div>
 <video id="generatedVideo" controls playsinline></video>
 <a id="downloadVideoButton" download="my-two-photo-video.webm">⬇ ویڈیو موبائل میں محفوظ کریں</a>
-<p style="font-size:12px;color:#64748b;line-height:1.7">نوٹ: یہ ابتدائی ورژن تصاویر اور ٹائٹل سے ویڈیو بناتا ہے؛ تصاویر خود سے حرکت نہیں کریں گی۔ ویڈیو WebM فارمیٹ میں بنے گی۔</p>
+<p style="font-size:12px;color:#64748b;line-height:1.7">نوٹ: تصاویر ساکن رہیں گی۔ ویڈیو میں AI کی تیار کردہ اردو آواز شامل ہوگی۔</p>
 </section>
 <hr>
 
@@ -152,9 +154,11 @@ window.logoutUser=async()=>{try{await signOut(auth);}catch(e){alert(e.message);}
 <script>
 async function authHeaders(){
 const {getAuth}=await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js");
-const user=getAuth().currentUser;if(!user)throw new Error("براہ کرم پہلے Login کریں۔");
+const user=getAuth().currentUser;
+if(!user)throw new Error("براہ کرم پہلے Login کریں۔");
 return {"Content-Type":"application/json","Authorization":"Bearer "+await user.getIdToken()};
 }
+
 async function analyzeImage(){
 const input=document.getElementById("imageInput"),result=document.getElementById("result"),button=document.getElementById("analyzeButton");
 if(!input.files.length){result.innerText="براہ کرم پہلے تصویر منتخب کریں۔";return;}
@@ -166,37 +170,69 @@ const data=await response.json();if(!response.ok)throw new Error(data.error||"AI
 result.innerText=data.description||"AI نے جواب نہیں دیا۔";
 }catch(e){result.innerText="Error: "+e.message;}finally{button.disabled=false;}
 }
-function fileToBase64(file){return new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result.split(",")[1]);r.onerror=reject;r.readAsDataURL(file);});}
+function fileToBase64(file){
+return new Promise((resolve,reject)=>{
+const r=new FileReader();
+r.onload=()=>resolve(r.result.split(",")[1]);
+r.onerror=reject;
+r.readAsDataURL(file);
+});
+}
 function speakText(){
-const button=document.getElementById("speakButton"),text=document.getElementById("result").innerText.trim();if(!text)return;
-if(window.speechSynthesis.speaking){window.speechSynthesis.cancel();button.classList.remove("active-button");return;}
-const speech=new SpeechSynthesisUtterance(text);speech.lang="ur-PK";speech.rate=.8;
-const voice=window.speechSynthesis.getVoices().find(v=>v.lang.toLowerCase().startsWith("ur"));if(voice)speech.voice=voice;
-speech.onend=()=>button.classList.remove("active-button");button.classList.add("active-button");window.speechSynthesis.speak(speech);
+const button=document.getElementById("speakButton"),text=document.getElementById("result").innerText.trim();
+if(!text)return;
+if(window.speechSynthesis.speaking){
+window.speechSynthesis.cancel();button.classList.remove("active-button");return;
+}
+const speech=new SpeechSynthesisUtterance(text);
+speech.lang="ur-PK";speech.rate=.8;
+const voice=window.speechSynthesis.getVoices().find(v=>v.lang.toLowerCase().startsWith("ur"));
+if(voice)speech.voice=voice;
+speech.onend=()=>button.classList.remove("active-button");
+button.classList.add("active-button");window.speechSynthesis.speak(speech);
 }
 document.getElementById("imageInput").addEventListener("change",e=>{
-const file=e.target.files[0];if(!file)return;const r=new FileReader();
-r.onload=event=>{const img=document.getElementById("preview");img.src=event.target.result;img.style.display="block";};r.readAsDataURL(file);
+const file=e.target.files[0];if(!file)return;
+const r=new FileReader();
+r.onload=event=>{
+const img=document.getElementById("preview");
+img.src=event.target.result;img.style.display="block";
+};
+r.readAsDataURL(file);
 });
+
 let mediaRecorder=null,audioChunks=[],recordedAudioBlob=null;
 async function toggleRecording(){
 const button=document.getElementById("recordButton"),status=document.getElementById("recordStatus");
 if(mediaRecorder===null||mediaRecorder.state==="inactive"){
 try{
-const stream=await navigator.mediaDevices.getUserMedia({audio:true});audioChunks=[];recordedAudioBlob=null;
+const stream=await navigator.mediaDevices.getUserMedia({audio:true});
+audioChunks=[];recordedAudioBlob=null;
 mediaRecorder=new MediaRecorder(stream);
 mediaRecorder.ondataavailable=e=>{if(e.data.size)audioChunks.push(e.data);};
 mediaRecorder.onstop=()=>{
 recordedAudioBlob=new Blob(audioChunks,{type:mediaRecorder.mimeType||"audio/webm"});
-const audio=document.getElementById("recordedAudio");audio.src=URL.createObjectURL(recordedAudioBlob);audio.style.display="block";
-document.getElementById("sendVoiceButton").disabled=false;status.innerText="آواز ریکارڈ ہوگئی ہے۔";
+const audio=document.getElementById("recordedAudio");
+audio.src=URL.createObjectURL(recordedAudioBlob);audio.style.display="block";
+document.getElementById("sendVoiceButton").disabled=false;
+status.innerText="آواز ریکارڈ ہوگئی ہے۔";
 button.innerText="🎤";button.classList.remove("recording");
 };
-mediaRecorder.start();button.innerText="⏹️";button.classList.add("recording");status.innerText="ریکارڈنگ جاری ہے...";
+mediaRecorder.start();button.innerText="⏹️";button.classList.add("recording");
+status.innerText="ریکارڈنگ جاری ہے...";
 }catch(e){status.innerText="مائیکروفون کی اجازت دیں۔ "+e.message;}
-}else{mediaRecorder.stop();mediaRecorder.stream.getTracks().forEach(t=>t.stop());}
+}else{
+mediaRecorder.stop();
+mediaRecorder.stream.getTracks().forEach(t=>t.stop());
 }
-function blobToBase64(blob){return new Promise((resolve,reject)=>{const r=new FileReader();r.onloadend=()=>resolve(r.result.split(",")[1]);r.onerror=reject;r.readAsDataURL(blob);});}
+}
+function blobToBase64(blob){
+return new Promise((resolve,reject)=>{
+const r=new FileReader();
+r.onloadend=()=>resolve(r.result.split(",")[1]);
+r.onerror=reject;r.readAsDataURL(blob);
+});
+}
 async function sendVoiceToAI(){
 const button=document.getElementById("sendVoiceButton"),result=document.getElementById("voiceResult");
 if(!recordedAudioBlob){result.innerText="پہلے آواز ریکارڈ کریں۔";return;}
@@ -204,86 +240,260 @@ button.disabled=true;result.innerText="آواز AI کو بھیجی جا رہی �
 try{
 const response=await fetch("/api/voice",{method:"POST",headers:await authHeaders(),body:JSON.stringify({audioBase64:await blobToBase64(recordedAudioBlob),mimeType:recordedAudioBlob.type,language:"Urdu"})});
 const data=await response.json();if(!response.ok)throw new Error(data.error||"AI جواب نہیں دے سکا۔");
-result.innerText=data.answer||data.description||"AI نے جواب نہیں دیا۔";speakVoiceAnswer(result.innerText);
-}catch(e){result.innerText="Error: "+e.message;}finally{button.disabled=false;}
+result.innerText=data.answer||data.description||"AI نے جواب نہیں دیا۔";
+speakVoiceAnswer(result.innerText);
+}catch(e){result.innerText="Error: "+e.message;}
+finally{button.disabled=false;}
 }
-function speakVoiceAnswer(text){const s=new SpeechSynthesisUtterance(text);s.lang="ur-PK";s.rate=.8;window.speechSynthesis.cancel();window.speechSynthesis.speak(s);}
-const chatInput=document.getElementById("chatInput"),sendChatButton=document.getElementById("sendChatButton"),chatMessages=document.getElementById("chatMessages"),chatStatus=document.getElementById("chatStatus");
-chatInput.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();sendChatMessage();}});
-function addChatMessage(message,type){const div=document.createElement("div");div.className=type==="user"?"user-message":"ai-message";div.textContent=message;chatMessages.appendChild(div);chatMessages.scrollTop=chatMessages.scrollHeight;}
-async function sendChatMessage(){
-const question=chatInput.value.trim();if(!question||sendChatButton.disabled)return;
-addChatMessage(question,"user");chatInput.value="";sendChatButton.disabled=true;chatStatus.innerText="AI جواب تیار کر رہا ہے...";
-try{
-const response=await fetch("/api/chat",{method:"POST",headers:await authHeaders(),body:JSON.stringify({message:question,language:"Urdu"})});
-const data=await response.json();if(!response.ok)throw new Error(data.error||"AI جواب نہیں دے سکا۔");
-const answer=data.reply||data.answer;if(!answer)throw new Error("AI نے جواب نہیں بھیجا۔");
-addChatMessage(answer,"ai");chatStatus.innerText="جواب موصول ہوگیا۔";
-}catch(e){chatStatus.innerText="پیغام بھیجنے میں مسئلہ پیش آیا۔";addChatMessage("معذرت، جواب حاصل نہیں ہو سکا۔ "+e.message,"ai");}
-finally{sendChatButton.disabled=false;chatInput.focus();}
+function speakVoiceAnswer(text){
+const s=new SpeechSynthesisUtterance(text);
+s.lang="ur-PK";s.rate=.8;window.speechSynthesis.cancel();window.speechSynthesis.speak(s);
 }
 
-/* Browser-side 30-second two-image video creation */
+const chatInput=document.getElementById("chatInput");
+const sendChatButton=document.getElementById("sendChatButton");
+const chatMessages=document.getElementById("chatMessages");
+const chatStatus=document.getElementById("chatStatus");
+chatInput.addEventListener("keydown",e=>{
+if(e.key==="Enter"){e.preventDefault();sendChatMessage();}
+});
+function addChatMessage(message,type){
+const div=document.createElement("div");
+div.className=type==="user"?"user-message":"ai-message";
+div.textContent=message;
+chatMessages.appendChild(div);
+chatMessages.scrollTop=chatMessages.scrollHeight;
+}
+async function sendChatMessage(){
+const question=chatInput.value.trim();
+if(!question||sendChatButton.disabled)return;
+addChatMessage(question,"user");chatInput.value="";
+sendChatButton.disabled=true;chatStatus.innerText="AI جواب تیار کر رہا ہے...";
+try{
+const response=await fetch("/api/chat",{method:"POST",headers:await authHeaders(),body:JSON.stringify({message:question,language:"Urdu"})});
+const data=await response.json();
+if(!response.ok)throw new Error(data.error||"AI جواب نہیں دے سکا۔");
+const answer=data.reply||data.answer;
+if(!answer)throw new Error("AI نے جواب نہیں بھیجا۔");
+addChatMessage(answer,"ai");chatStatus.innerText="جواب موصول ہوگیا۔";
+}catch(e){
+chatStatus.innerText="پیغام بھیجنے میں مسئلہ پیش آیا۔";
+addChatMessage("معذرت، جواب حاصل نہیں ہو سکا۔ "+e.message,"ai");
+}finally{
+sendChatButton.disabled=false;chatInput.focus();
+}
+}
+
+/* Video with AI Urdu narration */
 let firstVideoImage=null,secondVideoImage=null,videoUrl=null;
+
 function readVideoImage(file){
 return new Promise((resolve,reject)=>{
-if(!file||!file.type.startsWith("image/")){reject(new Error("درست تصویر منتخب کریں۔"));return;}
+if(!file||!file.type.startsWith("image/")){
+reject(new Error("درست تصویر منتخب کریں۔"));return;
+}
 const url=URL.createObjectURL(file),img=new Image();
-img.onload=()=>resolve({img,url});img.onerror=()=>{URL.revokeObjectURL(url);reject(new Error("تصویر نہیں کھل سکی۔"));};img.src=url;
+img.onload=()=>resolve({img,url});
+img.onerror=()=>{
+URL.revokeObjectURL(url);
+reject(new Error("تصویر نہیں کھل سکی۔"));
+};
+img.src=url;
 });
 }
+
 document.getElementById("videoImageOne").addEventListener("change",async e=>{
-try{if(firstVideoImage)URL.revokeObjectURL(firstVideoImage.url);firstVideoImage=await readVideoImage(e.target.files[0]);const p=document.getElementById("videoPreviewOne");p.src=firstVideoImage.url;p.style.display="block";}
-catch(err){firstVideoImage=null;document.getElementById("videoStatus").innerText=err.message;}
+try{
+if(firstVideoImage)URL.revokeObjectURL(firstVideoImage.url);
+firstVideoImage=await readVideoImage(e.target.files[0]);
+const p=document.getElementById("videoPreviewOne");
+p.src=firstVideoImage.url;p.style.display="block";
+}catch(err){
+firstVideoImage=null;
+document.getElementById("videoStatus").innerText=err.message;
+}
 });
+
 document.getElementById("videoImageTwo").addEventListener("change",async e=>{
-try{if(secondVideoImage)URL.revokeObjectURL(secondVideoImage.url);secondVideoImage=await readVideoImage(e.target.files[0]);const p=document.getElementById("videoPreviewTwo");p.src=secondVideoImage.url;p.style.display="block";}
-catch(err){secondVideoImage=null;document.getElementById("videoStatus").innerText=err.message;}
+try{
+if(secondVideoImage)URL.revokeObjectURL(secondVideoImage.url);
+secondVideoImage=await readVideoImage(e.target.files[0]);
+const p=document.getElementById("videoPreviewTwo");
+p.src=secondVideoImage.url;p.style.display="block";
+}catch(err){
+secondVideoImage=null;
+document.getElementById("videoStatus").innerText=err.message;
+}
 });
+
 function drawCover(ctx,img,w,h){
-const scale=Math.max(w/img.width,h/img.height),sw=w/scale,sh=h/scale;
+const scale=Math.max(w/img.width,h/img.height);
+const sw=w/scale,sh=h/scale;
 ctx.drawImage(img,(img.width-sw)/2,(img.height-sh)/2,sw,sh,0,0,w,h);
 }
+
 function drawTitle(ctx,title,w,h,alpha){
-if(!title)return;ctx.save();ctx.globalAlpha=alpha;ctx.font="bold 42px Arial";ctx.textAlign="center";ctx.textBaseline="middle";
-let shown=title;while(ctx.measureText(shown).width>w-120&&shown.length>4)shown=shown.slice(0,-2)+"…";
-const box=Math.min(w-80,ctx.measureText(shown).width+50);ctx.fillStyle="rgba(0,0,0,.62)";ctx.fillRect((w-box)/2,h-140,box,80);
-ctx.fillStyle="white";ctx.fillText(shown,w/2,h-100);ctx.restore();
+if(!title)return;
+ctx.save();ctx.globalAlpha=alpha;
+ctx.font="bold 42px Arial";ctx.textAlign="center";ctx.textBaseline="middle";
+let shown=title;
+while(ctx.measureText(shown).width>w-120&&shown.length>4){
+shown=shown.slice(0,-2)+"…";
 }
+const box=Math.min(w-80,ctx.measureText(shown).width+50);
+ctx.fillStyle="rgba(0,0,0,.62)";
+ctx.fillRect((w-box)/2,h-140,box,80);
+ctx.fillStyle="white";ctx.fillText(shown,w/2,h-100);
+ctx.restore();
+}
+
+async function createNarration(text){
+const response=await fetch("/api/video-voice",{
+method:"POST",
+headers:await authHeaders(),
+body:JSON.stringify({text:text,language:"Urdu"})
+});
+const data=await response.json();
+if(!response.ok||!data.success||!data.audioBase64){
+throw new Error(data.error||"AI آواز تیار نہیں کر سکا۔");
+}
+
+const raw=atob(data.audioBase64);
+const bytes=new Uint8Array(raw.length);
+for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);
+
+const audioContext=new (window.AudioContext||window.webkitAudioContext)();
+const audioBuffer=await audioContext.decodeAudioData(bytes.buffer.slice(0));
+return {audioContext,audioBuffer};
+}
+
 window.createTwoImageVideo=async function(){
-const button=document.getElementById("makeVideoButton"),status=document.getElementById("videoStatus"),video=document.getElementById("generatedVideo"),download=document.getElementById("downloadVideoButton");
-if(!firstVideoImage||!secondVideoImage){status.innerText="پہلی اور دوسری دونوں تصاویر منتخب کریں۔";return;}
-if(!window.MediaRecorder||!HTMLCanvasElement.prototype.captureStream){status.innerText="آپ کا براؤزر ویڈیو بنانے کی سہولت سپورٹ نہیں کرتا۔ Chrome اپڈیٹ کریں۔";return;}
-button.disabled=true;video.style.display="none";download.style.display="none";status.innerText="ویڈیو تیار ہو رہی ہے، صفحہ کھلا رکھیں...";
+const button=document.getElementById("makeVideoButton");
+const status=document.getElementById("videoStatus");
+const video=document.getElementById("generatedVideo");
+const download=document.getElementById("downloadVideoButton");
+const speechText=document.getElementById("videoSpeechText").value.trim();
+
+if(!firstVideoImage||!secondVideoImage){
+status.innerText="پہلی اور دوسری دونوں تصاویر منتخب کریں۔";return;
+}
+if(!speechText){
+status.innerText="براہ کرم بولنے کے الفاظ لکھیں۔";return;
+}
+if(!window.MediaRecorder||!HTMLCanvasElement.prototype.captureStream){
+status.innerText="آپ کا براؤزر ویڈیو بنانے کی سہولت سپورٹ نہیں کرتا۔ Chrome اپڈیٹ کریں۔";return;
+}
+
+button.disabled=true;video.style.display="none";download.style.display="none";
+
+let canvasStream=null,combinedStream=null,audioContext=null;
 try{
-const canvas=document.createElement("canvas");canvas.width=1280;canvas.height=720;const ctx=canvas.getContext("2d"),stream=canvas.captureStream(30);
-let mime="video/webm";if(MediaRecorder.isTypeSupported("video/webm;codecs=vp9"))mime="video/webm;codecs=vp9";else if(MediaRecorder.isTypeSupported("video/webm;codecs=vp8"))mime="video/webm;codecs=vp8";
-const recorder=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:3500000}),chunks=[];
-recorder.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data);};
-const stopped=new Promise((resolve,reject)=>{recorder.onstop=resolve;recorder.onerror=()=>reject(new Error("ریکارڈنگ میں مسئلہ ہوا۔"));});
-const start=performance.now(),duration=30000;recorder.start(250);
+status.innerText="AI اردو آواز تیار کر رہا ہے...";
+const narration=await createNarration(speechText);
+audioContext=narration.audioContext;
+
+const canvas=document.createElement("canvas");
+canvas.width=1280;canvas.height=720;
+const ctx=canvas.getContext("2d");
+canvasStream=canvas.captureStream(30);
+
+const audioDestination=audioContext.createMediaStreamDestination();
+const audioSource=audioContext.createBufferSource();
+audioSource.buffer=narration.audioBuffer;
+audioSource.connect(audioDestination);
+
+combinedStream=new MediaStream([
+...canvasStream.getVideoTracks(),
+...audioDestination.stream.getAudioTracks()
+]);
+
+let mime="video/webm";
+if(MediaRecorder.isTypeSupported("video/webm;codecs=vp9,opus")){
+mime="video/webm;codecs=vp9,opus";
+}else if(MediaRecorder.isTypeSupported("video/webm;codecs=vp8,opus")){
+mime="video/webm;codecs=vp8,opus";
+}else if(MediaRecorder.isTypeSupported("video/webm")){
+mime="video/webm";
+}else{
+throw new Error("آپ کا براؤزر WebM آواز والی ویڈیو سپورٹ نہیں کرتا۔");
+}
+
+const recorder=new MediaRecorder(combinedStream,{
+mimeType:mime,
+videoBitsPerSecond:3500000
+});
+const chunks=[];
+recorder.ondataavailable=e=>{
+if(e.data&&e.data.size)chunks.push(e.data);
+};
+
+const stopped=new Promise((resolve,reject)=>{
+recorder.onstop=resolve;
+recorder.onerror=()=>reject(new Error("ویڈیو ریکارڈنگ میں مسئلہ ہوا۔"));
+});
+
+const duration=30000;
+const start=performance.now();
+recorder.start(250);
+await audioContext.resume();
+audioSource.start(0);
+
+status.innerText="تصاویر اور آواز والی ویڈیو بن رہی ہے...";
+
 await new Promise(resolve=>{
 function draw(now){
-const sec=Math.min((now-start)/1000,30),fade=Math.max(0,Math.min(1,(sec-13.5)/3));
+const sec=Math.min((now-start)/1000,30);
+const fade=Math.max(0,Math.min(1,(sec-13.5)/3));
 ctx.clearRect(0,0,1280,720);
-if(fade===0){drawCover(ctx,firstVideoImage.img,1280,720);drawTitle(ctx,document.getElementById("videoTitleOne").value.trim()||"پہلا منظر",1280,720,1);}
-else if(fade===1){drawCover(ctx,secondVideoImage.img,1280,720);drawTitle(ctx,document.getElementById("videoTitleTwo").value.trim()||"دوسرا منظر",1280,720,1);}
-else{
-drawCover(ctx,firstVideoImage.img,1280,720);drawTitle(ctx,document.getElementById("videoTitleOne").value.trim()||"پہلا منظر",1280,720,1-fade);
-ctx.save();ctx.globalAlpha=fade;drawCover(ctx,secondVideoImage.img,1280,720);ctx.restore();
+
+if(fade===0){
+drawCover(ctx,firstVideoImage.img,1280,720);
+drawTitle(ctx,document.getElementById("videoTitleOne").value.trim()||"پہلا منظر",1280,720,1);
+}else if(fade===1){
+drawCover(ctx,secondVideoImage.img,1280,720);
+drawTitle(ctx,document.getElementById("videoTitleTwo").value.trim()||"دوسرا منظر",1280,720,1);
+}else{
+drawCover(ctx,firstVideoImage.img,1280,720);
+drawTitle(ctx,document.getElementById("videoTitleOne").value.trim()||"پہلا منظر",1280,720,1-fade);
+ctx.save();ctx.globalAlpha=fade;
+drawCover(ctx,secondVideoImage.img,1280,720);
+ctx.restore();
 drawTitle(ctx,document.getElementById("videoTitleTwo").value.trim()||"دوسرا منظر",1280,720,fade);
 }
+
 status.innerText=`ویڈیو تیار ہو رہی ہے: ${Math.floor(sec)} / 30 سیکنڈ`;
-if(sec<30)requestAnimationFrame(draw);else resolve();
-}requestAnimationFrame(draw);
+if(sec<30)requestAnimationFrame(draw);
+else resolve();
+}
+requestAnimationFrame(draw);
 });
-recorder.stop();await stopped;stream.getTracks().forEach(t=>t.stop());
-const blob=new Blob(chunks,{type:mime});if(!blob.size)throw new Error("ویڈیو فائل نہیں بنی۔");
-if(videoUrl)URL.revokeObjectURL(videoUrl);videoUrl=URL.createObjectURL(blob);
-video.src=videoUrl;video.style.display="block";download.href=videoUrl;download.download="my-two-photo-video.webm";download.style.display="inline-block";
-status.innerText="آپ کی 30 سیکنڈ کی ویڈیو تیار ہے۔ اسے محفوظ کرنے کے لیے نیچے بٹن دبائیں۔";
-}catch(err){status.innerText="ویڈیو بنانے میں مسئلہ: "+err.message;}
-finally{button.disabled=false;}
+
+recorder.stop();
+await stopped;
+
+const blob=new Blob(chunks,{type:mime});
+if(!blob.size)throw new Error("ویڈیو فائل نہیں بنی۔");
+
+if(videoUrl)URL.revokeObjectURL(videoUrl);
+videoUrl=URL.createObjectURL(blob);
+video.src=videoUrl;
+video.style.display="block";
+download.href=videoUrl;
+download.download="my-two-photo-video.webm";
+download.style.display="inline-block";
+
+status.innerText="آپ کی آواز والی 30 سیکنڈ کی ویڈیو تیار ہے۔";
+
+}catch(err){
+status.innerText="ویڈیو بنانے میں مسئلہ: "+err.message;
+}finally{
+if(combinedStream)combinedStream.getTracks().forEach(t=>t.stop());
+if(canvasStream)canvasStream.getTracks().forEach(t=>t.stop());
+if(audioContext){
+try{await audioContext.close();}catch(e){}
+}
+button.disabled=false;
+}
 };
 </script>
 </body>
