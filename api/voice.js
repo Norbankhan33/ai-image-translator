@@ -88,29 +88,32 @@ module.exports = async (req, res) => {
 
         const response = await ai.models.generateContent({
             model: MODEL,
-            contents: [
-                {
-                    inlineData: {
-                        mimeType: audioType,
-                        data: audioData
+            contents: [{
+                role: "user",
+                parts: [
+                    {
+                        inlineData: {
+                            mimeType: audioType,
+                            data: audioData
+                        }
+                    },
+                    {
+                        text: `Listen carefully to the user's recorded voice. Understand the actual question and answer it directly in ${language}. Give a clear, useful answer in simple language. Do not merely repeat or transcribe the question. If the question is unclear, ask the user to repeat it. Do not invent facts.`
                     }
-                },
-                {
-                    text: `Listen to the user's voice, understand the actual question, and answer it directly in ${language}. Use simple language. Do not invent facts.`
-                }
-            ]
+                ]
+            }]
         });
 
         const answer = response.text;
 
-        if (!answer) {
-            throw new Error("AI نے آواز کا جواب نہیں دیا۔");
+        if (!answer || !answer.trim()) {
+            throw new Error("AI نے سوال کا جواب واپس نہیں دیا۔");
         }
 
         return res.status(200).json({
             success: true,
-            answer,
-            result: answer
+            answer: answer.trim(),
+            result: answer.trim()
         });
 
     } catch (error) {
@@ -118,7 +121,8 @@ module.exports = async (req, res) => {
 
         return res.status(500).json({
             success: false,
-            error: error.message || "آواز سمجھنے میں مسئلہ پیش آیا۔"
+            error: error.message ||
+                "آواز سمجھنے اور جواب دینے میں مسئلہ پیش آیا۔"
         });
     }
 };
