@@ -41,15 +41,9 @@ module.exports = async (req, res) => {
             .trim();
 
         const allowedTypes = [
-            "audio/webm",
-            "audio/wav",
-            "audio/mpeg",
-            "audio/mp3",
-            "audio/ogg",
-            "audio/mp4",
-            "audio/m4a",
-            "audio/aac",
-            "audio/flac",
+            "audio/webm", "audio/wav", "audio/mpeg",
+            "audio/mp3", "audio/ogg", "audio/mp4",
+            "audio/m4a", "audio/aac", "audio/flac",
             "audio/opus"
         ];
 
@@ -74,10 +68,7 @@ module.exports = async (req, res) => {
 
         const audioBuffer = Buffer.from(audioData, "base64");
 
-        if (
-            !audioBuffer.length ||
-            audioBuffer.length > 3 * 1024 * 1024
-        ) {
+        if (!audioBuffer.length || audioBuffer.length > 3 * 1024 * 1024) {
             return res.status(400).json({
                 success: false,
                 error: "آواز کی فائل 3MB سے کم رکھیں۔"
@@ -86,7 +77,7 @@ module.exports = async (req, res) => {
 
         const ai = new GoogleGenAI({ apiKey });
 
-        // مرحلہ 1: آواز کو اردو تحریر میں تبدیل کریں
+        // پہلا مرحلہ: آواز کو تحریر میں تبدیل کرنا
         const transcriptionResponse = await ai.models.generateContent({
             model: MODEL,
             contents: [{
@@ -99,7 +90,7 @@ module.exports = async (req, res) => {
                         }
                     },
                     {
-                        text: "اس آڈیو میں بولے گئے الفاظ کو غور سے سنیں اور صرف وہی سوال اردو رسم الخط میں لکھیں جو واقعی بولا گیا ہے۔ کسی لفظ، نام یا شخص کا اندازہ نہ لگائیں۔ خاص طور پر عمران خان جیسے نام کو رمضان جیسے دوسرے لفظ سے تبدیل نہ کریں۔ اپنی طرف سے کوئی سوال یا جواب شامل نہ کریں۔ صرف اصل بولے گئے الفاظ لکھیں۔"
+                        text: "آڈیو میں جو سوال بولا گیا ہے، صرف وہی اردو رسم الخط میں لکھیں۔ کسی نام یا لفظ کو اپنی طرف سے تبدیل نہ کریں۔ صرف اصل سوال لکھیں۔"
                     }
                 ]
             }]
@@ -108,23 +99,26 @@ module.exports = async (req, res) => {
         const question = (transcriptionResponse.text || "").trim();
 
         if (!question) {
-            throw new Error("آواز کے الفاظ پہچانے نہیں جا سکے۔ دوبارہ واضح آواز ریکارڈ کریں۔");
+            throw new Error("آواز سمجھ نہیں آئی۔ دوبارہ واضح آواز ریکارڈ کریں۔");
         }
 
-        // مرحلہ 2: پہچانے گئے اصل سوال کا جواب دیں
+        // دوسرا مرحلہ: صرف سیدھا جواب دینا
         const answerResponse = await ai.models.generateContent({
             model: MODEL,
             contents: [{
                 role: "user",
                 parts: [{
-                    text: `صارف کا اصل سوال یہ ہے:
+                    text: `سوال: ${question}
 
-"${question}"
+اس سوال کا مختصر، سیدھا اور درست جواب ${language} میں دیں۔
 
-اس سوال کا براہ راست، درست اور آسان جواب ${language} میں دیں۔
-سوال میں موجود ناموں اور الفاظ کو تبدیل نہ کریں۔
-اگر سوال میں کوئی نام یا بات واضح نہیں تو اندازہ لگانے کے بجائے وضاحت طلب کریں۔
-غیر متعلقہ جواب نہ دیں اور غلط معلومات نہ بنائیں۔`
+ضروری ہدایات:
+- صرف اصل جواب لکھیں۔
+- سوال دوبارہ نہ لکھیں۔
+- "AI کا جواب" یا کوئی عنوان نہ لکھیں۔
+- سلام، تعارف یا غیر ضروری بات نہ کریں۔
+- غیر ضروری تفصیل نہ دیں۔
+- اگر جواب معلوم نہ ہو تو صاف بتائیں، اندازہ نہ لگائیں۔`
                 }]
             }]
         });
@@ -132,16 +126,13 @@ module.exports = async (req, res) => {
         const answer = (answerResponse.text || "").trim();
 
         if (!answer) {
-            throw new Error("AI نے سوال کا جواب واپس نہیں دیا۔");
+            throw new Error("AI نے جواب نہیں دیا۔");
         }
 
         return res.status(200).json({
             success: true,
             transcription: question,
-            answer: "آپ کا پہچانا گیا سوال:\n" +
-                question +
-                "\n\nAI کا جواب:\n" +
-                answer,
+            answer: answer,
             result: answer
         });
 
