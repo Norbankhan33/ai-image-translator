@@ -61,7 +61,8 @@ module.exports = async (req, res) => {
             console.error("GEMINI TTS API ERROR:", result);
 
             throw new Error(
-                result.error?.message || "Gemini سے آواز تیار نہیں ہو سکی۔"
+                result.error?.message ||
+                "Gemini سے آواز تیار نہیں ہو سکی۔"
             );
         }
 
@@ -72,10 +73,51 @@ module.exports = async (req, res) => {
             throw new Error("Gemini نے آڈیو واپس نہیں بھیجی۔");
         }
 
+        let audioBuffer = Buffer.from(
+            audioData.data,
+            "base64"
+        );
+
+        const isWav =
+            audioBuffer.length >= 12 &&
+            audioBuffer.toString("ascii", 0, 4) === "RIFF" &&
+            audioBuffer.toString("ascii", 8, 12) === "WAVE";
+
+        if (!isWav) {
+            const mime = audioData.mimeType || "";
+            const rateMatch = mime.match(/rate=(\d+)/i);
+
+            const sampleRate = rateMatch
+                ? Number(rateMatch[1])
+                : 24000;
+
+            const dataSize = audioBuffer.length;
+            const wavHeader = Buffer.alloc(44);
+
+            wavHeader.write("RIFF", 0);
+            wavHeader.writeUInt32LE(36 + dataSize, 4);
+            wavHeader.write("WAVE", 8);
+            wavHeader.write("fmt ", 12);
+            wavHeader.writeUInt32LE(16, 16);
+            wavHeader.writeUInt16LE(1, 20);
+            wavHeader.writeUInt16LE(1, 22);
+            wavHeader.writeUInt32LE(sampleRate, 24);
+            wavHeader.writeUInt32LE(sampleRate * 2, 28);
+            wavHeader.writeUInt16LE(2, 32);
+            wavHeader.writeUInt16LE(16, 34);
+            wavHeader.write("data", 36);
+            wavHeader.writeUInt32LE(dataSize, 40);
+
+            audioBuffer = Buffer.concat([
+                wavHeader,
+                audioBuffer
+            ]);
+        }
+
         return res.status(200).json({
             success: true,
-            mimeType: audioData.mimeType || "audio/wav",
-            audioBase64: audioData.data
+            mimeType: "audio/wav",
+            audioBase64: audioBuffer.toString("base64")
         });
 
     } catch (error) {
@@ -83,7 +125,8 @@ module.exports = async (req, res) => {
 
         return res.status(500).json({
             success: false,
-            error: error.message || "ویڈیو کی آواز بنانے میں مسئلہ پیش آیا۔"
+            error: error.message ||
+                "ویڈیو کی آواز بنانے میں مسئلہ پیش آیا۔"
         });
     }
 };
