@@ -86,7 +86,8 @@ module.exports = async (req, res) => {
 
         const ai = new GoogleGenAI({ apiKey });
 
-        const response = await ai.models.generateContent({
+        // مرحلہ 1: آواز کو اردو تحریر میں تبدیل کریں
+        const transcriptionResponse = await ai.models.generateContent({
             model: MODEL,
             contents: [{
                 role: "user",
@@ -98,22 +99,50 @@ module.exports = async (req, res) => {
                         }
                     },
                     {
-                        text: `Listen carefully to the user's recorded voice. Understand the actual question and answer it directly in ${language}. Give a clear, useful answer in simple language. Do not merely repeat or transcribe the question. If the question is unclear, ask the user to repeat it. Do not invent facts.`
+                        text: "اس آڈیو میں بولے گئے الفاظ کو غور سے سنیں اور صرف وہی سوال اردو رسم الخط میں لکھیں جو واقعی بولا گیا ہے۔ کسی لفظ، نام یا شخص کا اندازہ نہ لگائیں۔ خاص طور پر عمران خان جیسے نام کو رمضان جیسے دوسرے لفظ سے تبدیل نہ کریں۔ اپنی طرف سے کوئی سوال یا جواب شامل نہ کریں۔ صرف اصل بولے گئے الفاظ لکھیں۔"
                     }
                 ]
             }]
         });
 
-        const answer = response.text;
+        const question = (transcriptionResponse.text || "").trim();
 
-        if (!answer || !answer.trim()) {
+        if (!question) {
+            throw new Error("آواز کے الفاظ پہچانے نہیں جا سکے۔ دوبارہ واضح آواز ریکارڈ کریں۔");
+        }
+
+        // مرحلہ 2: پہچانے گئے اصل سوال کا جواب دیں
+        const answerResponse = await ai.models.generateContent({
+            model: MODEL,
+            contents: [{
+                role: "user",
+                parts: [{
+                    text: `صارف کا اصل سوال یہ ہے:
+
+"${question}"
+
+اس سوال کا براہ راست، درست اور آسان جواب ${language} میں دیں۔
+سوال میں موجود ناموں اور الفاظ کو تبدیل نہ کریں۔
+اگر سوال میں کوئی نام یا بات واضح نہیں تو اندازہ لگانے کے بجائے وضاحت طلب کریں۔
+غیر متعلقہ جواب نہ دیں اور غلط معلومات نہ بنائیں۔`
+                }]
+            }]
+        });
+
+        const answer = (answerResponse.text || "").trim();
+
+        if (!answer) {
             throw new Error("AI نے سوال کا جواب واپس نہیں دیا۔");
         }
 
         return res.status(200).json({
             success: true,
-            answer: answer.trim(),
-            result: answer.trim()
+            transcription: question,
+            answer: "آپ کا پہچانا گیا سوال:\n" +
+                question +
+                "\n\nAI کا جواب:\n" +
+                answer,
+            result: answer
         });
 
     } catch (error) {
